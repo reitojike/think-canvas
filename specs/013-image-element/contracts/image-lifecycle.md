@@ -1,5 +1,7 @@
 # 画像操作と保存の契約
 
+> **移行済み**: この文書の現行の詳細契約は[共有・画像取り込みの詳細契約](../../../docs/architecture/share-image-import.md)を正本とします。このファイルは移行前の原典として保持しています。
+
 ## 取り込み
 
 1. 開始時に最新neutral/IME/save Idle/modalなしとboardの同一性を確認する。

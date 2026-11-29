@@ -1,5 +1,7 @@
 # Data model: 共有テキスト
 
+> **移行済み**: この文書の現行の詳細契約は[共有・画像取り込みの詳細契約](../../docs/architecture/share-image-import.md)を正本とします。このファイルは移行前の原典として保持しています。
+
 | Entity | Fields / 制約 | authority |
 | --- | --- | --- |
 | ShareImportRequest | requestId/elementIdは生成UUID、textは非blankの原文、destinationIdはnullable、確定後boardIdは有効Long、x/yはfinite world座標 | 受信時ID生成、確認時固定 |
