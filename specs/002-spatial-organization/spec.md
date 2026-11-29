@@ -115,6 +115,29 @@
 - **矢印**: 方向、曲がり、各端点の自由な世界座標または接続先とその中の位置を持つ。
 - **選択集合**: セッション内で選択された要素の集合。選択数を表示するが、その状態自体は保存しない。
 - **空間変更**: 一度の確定操作で変更された複数要素の前後状態。Undo/Redo の単位となる。
+- **図形・囲みの識別**: 図形・囲みの ID はボード内で一意であり、文字・矢印の ID とも重複しない。各要素は所属ボードを持つ。幅と高さは正の有限値とする（操作時の最小値 40×30 は FR-003 の試作値）。
+- **矢印の接続端の詳細**: 接続端（`Attached`）は接続先 ID と、その要素の論理境界内の相対位置 `(u, v)` を保持する。相対位置は 0〜1 の有限値であり、接続先の現在の形状に追従する。表示端は接続先の外周と相手端の方向から算出し、表示用の余白は保存しない。曲がり（bend）は、両端を結ぶ線の中点から垂直方向への世界座標上の距離とし、直線では持たない。
+
+### テキスト要素の canonical model logical bounds（model contract version 1）
+
+`TextElement.x/y` は world-space の左上配置 / draw anchor であり、中心ではない。model contract version 1 では `text`、`kind`、`x`、`y` から `MODEL_LOGICAL_BOUNDS` を純粋に導出し、その中心を region membership、gap scope/side などの model-space 判定に使う。`RENDERED_BOUNDS` は表示専用 authority であり、この導出や model membership に使わない。
+
+| Kind | 1 code point の幅 | 行高 | 行あたりの wrap 上限 | 最大行幅 |
+|---|---:|---:|---:|---:|
+| `BODY` | 10 world units | 20 world units | 16 cells | 160 world units |
+| `TITLE` | 11 world units | 22 world units | 15 cells | 165 world units |
+
+導出規則:
+
+1. CRLF と CR を LF に正規化し、LF で分割する。明示された空行と末尾の空行を保持する。
+2. 改行以外の Unicode code point を各 1 cell と数える。UTF-16 code unit、grapheme、glyph 幅は使わない。
+3. 各明示行を kind 固有の上限で greedy に折り返す。空行も論理行を 1 行占める。
+4. padding は 0。幅は最大 wrapped row の cell 数と 1 の大きい方に cell 幅を掛け、高さは論理行数と 1 の大きい方に行高を掛ける。
+5. `MODEL_LOGICAL_BOUNDS = [x, y, x + logicalWidth, y + logicalHeight]`、`MODEL_LOGICAL_CENTER = center(MODEL_LOGICAL_BOUNDS)` とする。
+
+この v1 の `logicalWidth`、`logicalHeight`、bounds、center、version はいずれも persisted field ではない。既存 Room v2 row を含むすべての行が同じ `text/kind/x/y` から導出できるため、migration、backfill、Room version 更新、schema 更新は行わない。create は同じ導出を使い、text/kind edit は `x/y` を保ったまま bounds/center を再導出してよい。color edit は論理 geometry を変えない。move は `x/y` と導出 bounds/center を同一 world-space delta で移動する。Undo/Redo、duplicate、save/reload は既存の model facts を保持し、同じ geometry を再導出する。
+
+model contract version 1 は per-row の version field ではなく固定された repository contract である。現在の行に version が保存されないため、将来 derivation を変えて既存の membership semantics を変える場合は、別途 product/data-semantics と必要な versioning/migration を実装前に決定する。
 
 ## 成功基準
 
