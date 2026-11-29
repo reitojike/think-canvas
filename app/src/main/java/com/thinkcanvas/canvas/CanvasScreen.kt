@@ -1482,14 +1482,15 @@ fun CanvasScreen(
                     return@awaitEachGesture
                 val (target, topId) = hitCanvas(down.position)
                 var targetId = target?.id ?: topId
-                val startTime = SystemClock.uptimeMillis()
+                // 静止中の長押しタイマーと ink の経過時間には実時間を使う。
+                val gestureStartUptime = SystemClock.uptimeMillis()
                 val start = down.position
                 var end = start
                 var dragAdmitted = false
                 val activeTool = latestTool.value
                 var drawingKind = if (down.type == PointerType.Stylus) InkKind.PEN else latestInkTool.value
                 var drawingInput = if (down.type == PointerType.Stylus) InkInputType.STYLUS else InkInputType.TOUCH
-                var drawingStart = startTime
+                var drawingStart = gestureStartUptime
                 var drawingPointer = down.id
                 var drawingPoints = if (drawingKind != null)
                     latestViewport.value.screenToWorld(down.position.x, down.position.y).let { (x, y) ->
@@ -1574,7 +1575,7 @@ fun CanvasScreen(
                 if (mode == "ink") inkPreview = InkPreview(drawingKind!!, drawingInput, drawingPoints)
                 if (mode == "lasso") lassoPoints = listOf(startWorld)
                 while (true) {
-                    val remaining = longPressMillis - (SystemClock.uptimeMillis() - startTime)
+                    val remaining = longPressMillis - (SystemClock.uptimeMillis() - gestureStartUptime)
                     // Palette owns only short release; ordinary tap candidates retain pickup/handoff.
                     val pendingTap = mode == "tap" || mode == "paletteTap" && canvasMode == "tap"
                     val event = if (pendingTap && remaining > 0) {
@@ -1594,7 +1595,25 @@ fun CanvasScreen(
                         event?.changes?.forEach { it.consume() }
                         break
                     }
-                    if (event == null) {
+                    // イベントが届いた場合は、押下からのイベント時刻の差で長押しを判定する。
+                    val longPressChange = if (pendingTap && event != null) {
+                        if (event.type == PointerEventType.Release) {
+                            val native = event.motionEvent
+                            if (native?.actionMasked == MotionEvent.ACTION_UP &&
+                                native.flags and MotionEvent.FLAG_CANCELED == 0) {
+                                event.changes.firstOrNull { change ->
+                                    change.id == down.id && change.previousPressed && !change.pressed
+                                }
+                            } else null
+                        } else {
+                            event.changes.singleOrNull()?.takeIf { change ->
+                                change.id == down.id && change.pressed && change.type != PointerType.Stylus
+                            }
+                        }
+                    } else null
+                    if (pendingTap && (event == null || longPressChange?.let {
+                            it.uptimeMillis - down.uptimeMillis >= longPressMillis
+                        } == true)) {
                         mode = "longPressPending"
                         // 長押し成立は視覚表示と振動で知らせる。drag の admission は touchSlop だけが決める。
                         pickupHint = when {
@@ -1608,8 +1627,8 @@ fun CanvasScreen(
                         if (activeId != null) movePreview = (if (activeId in latestSelectedIds.value)
                             latestSelectedIds.value else setOf(activeId)) to WorldPoint(0f, 0f)
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        continue
                     }
+                    if (event == null) continue
                     val pressed = event.changes.filter { it.pressed }
                     val activeReleased = mode == "ink" && event.changes.any { it.id == drawingPointer && !it.pressed }
                     if (pressed.isEmpty() || activeReleased) {
