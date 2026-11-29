@@ -60,6 +60,7 @@ SessionにBoardState、saveState、TextEditorSession、ViewportHistoryを持ち�
 - 007 の tools: `SpatialTool` / `InkKind` / `toolsExpanded` は saved-instance state へ保持する。preview と pointer 列は再生成で取り消す。
 - 016 の pickupHint: nullable な案内文字列で、永続化しない。null は準備案内なし。通常 guidance と独立し、UI では pickup を優先する。成立 → held は保持し、slop 超過 / UP / cancel / Back / guard 失効 / pinch / stylus 切替で null に戻す。pointerInput の key には入れない。moving IDs は表示だけを導き、selection と Room は変更しない。Back は失効前の pickup 有無を捕捉して cue を消す。preview は priority 判定まで保持し、preview を持たない blank も取消 stage で消費する。
 - 014 の feedback: 新規データモデルなし。feedback は既存 gesture 成立または作成・変更確定の副作用に限る。BoardSnapshot、Room schema、save acknowledgement、Undo/Redo、viewport history へ格納しない。テスト recorder は CompositionLocal に限り、本番 public API に注入点を足さない。
+- 008 の move session: UI-local な一時状態で、gesture の identity と generation、開始時の対象 ID、DOWN の world anchor、最新の画面 pointer、active / cancelled を持ち、saved instance や Room へは保存しない。終了時は同期に owner を失効させ、frame と古い UP を拒否する。取消後に同じ owner を復元しない。frame の変更は viewport と preview だけに限り、world delta は camera 分を別に加算しない。保存と履歴は release で1回の move commit / Undo / save、cancel では0回とし、viewport の移動は内容の Undo としない。pointer と frame は UI thread で更新し、`dt` の大きな飛びは clamp する。world delta は `screenToWorld(latestPointer) − downWorldAnchor` とし、pointer・frame・release で同じ式を使う。UP は owner が有効で、generation が一致し、save guard が許可する場合に、最後の pointer を反映して確定する。
 
 ## 検証の入口と未確認の扱い
 
