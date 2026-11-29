@@ -64,7 +64,7 @@ tool palette の展開だけでは履歴controlを隠さず、indicatorの抑止
 `ViewportAnimationBoundary` と origin を共有し、自然停止または割り込み停止で一度記録します。
 resize/dispose は通常の animation を新しい履歴にしませんが、継続中の fling では完了した pan の
 停止境界として origin を記録します。resize/dispose 自体を別の利用者操作として追加する意味ではありません。
-速度判定、標準 decay、stale frame の拒否は[条件付き pan 継続の仕様](../../specs/015-conditional-pan-fling/spec.md)を参照します。
+速度判定、標準 decay は[条件付き pan 継続の仕様](../../specs/015-conditional-pan-fling/spec.md)を参照します。
 fling の識別は `ViewportAnimationBoundary` の session-local な状態（job / generation / active / origin）に加えて保持し、永続化しません。gesture 内の VelocityTracker は UP または取消で破棄します。`ViewportAnimationBoundary` は新しい DOWN、Back、別操作で旧 generation を同期的に失効させます。stale frame では viewport を書き換えません。save・editor・tool・source・lifecycle の guard は camera への代入前に更新を拒否し、fling を停止します。
 
 ## 編集 Undo/Redo と表示要求
