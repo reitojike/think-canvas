@@ -1597,11 +1597,17 @@ fun CanvasScreen(
                     }
                     // イベントが届いた場合は、押下からのイベント時刻の差で長押しを判定する。
                     val longPressChange = if (pendingTap && event != null) {
-                        event.changes.firstOrNull { change ->
-                            change.id == down.id && if (event.type == PointerEventType.Release) {
-                                change.previousPressed && !change.pressed
-                            } else {
-                                change.pressed
+                        if (event.type == PointerEventType.Release) {
+                            val native = event.motionEvent
+                            if (native?.actionMasked == MotionEvent.ACTION_UP &&
+                                native.flags and MotionEvent.FLAG_CANCELED == 0) {
+                                event.changes.firstOrNull { change ->
+                                    change.id == down.id && change.previousPressed && !change.pressed
+                                }
+                            } else null
+                        } else {
+                            event.changes.singleOrNull()?.takeIf { change ->
+                                change.id == down.id && change.pressed && change.type != PointerType.Stylus
                             }
                         }
                     } else null
