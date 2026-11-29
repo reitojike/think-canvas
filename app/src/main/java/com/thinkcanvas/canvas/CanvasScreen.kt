@@ -2,6 +2,7 @@ package com.thinkcanvas.canvas
 
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import android.view.WindowInsetsController
 import androidx.activity.compose.BackHandler
@@ -1293,7 +1294,10 @@ fun CanvasScreen(
         if (discardTarget != null && discardTarget != currentTarget) discardTarget = null
     }
     LaunchedEffect(projection.hidden, menuTarget, attachmentEditor, regionNameId) {
-        if (menuTarget?.let { !projection.visible(it) } == true) menuTarget = null
+        if (menuTarget?.let { !projection.visible(it) } == true) {
+            Log.d("LongPressProbe", "menuTargetClearedInvisible")
+            menuTarget = null
+        }
         if (attachmentEditor?.first?.let { !projection.visible(it) } == true)
             attachmentEditor = null
         if (regionNameId?.let { !projection.visible(it) } == true) {
@@ -1478,8 +1482,10 @@ fun CanvasScreen(
                     }
                 }
                 // #71 owns only an editor that has actually started. Never create then cancel for zoom.
-                if (editorSession.draft.value != null || saveFailed || (saving && !requestedInk))
+                if (editorSession.draft.value != null || saveFailed || (saving && !requestedInk)) {
+                    Log.d("LongPressProbe", "gestureSkipped draft=${editorSession.draft.value != null} saveFailed=$saveFailed saving=$saving requestedInk=$requestedInk")
                     return@awaitEachGesture
+                }
                 val (target, topId) = hitCanvas(down.position)
                 var targetId = target?.id ?: topId
                 val startTime = SystemClock.uptimeMillis()
@@ -1555,6 +1561,7 @@ fun CanvasScreen(
                     else -> "tap"
                 }
                 var mode = if (paletteTap && canvasMode == "tap") "paletteTap" else canvasMode
+                Log.d("LongPressProbe", "gestureStart mode=$mode canvasMode=$canvasMode hasActiveId=${activeId != null} longPressMillis=$longPressMillis downUptime=${down.uptimeMillis} startTime=$startTime")
                 var manualViewportOrigin: ViewportFocus? = null
                 val panVelocity = VelocityTracker().also { it.addPointerInputChange(down) }
                 val startWorld = viewport.screenToWorld(start.x, start.y).let { WorldPoint(it.first, it.second) }
@@ -1583,18 +1590,22 @@ fun CanvasScreen(
                     else awaitPointerEvent()
                     if (gestureGeneration != admittedGeneration) {
                         event?.changes?.forEach { it.consume() }
+                        Log.d("LongPressProbe", "loopBreak reason=generation")
                         break
                     }
                     if (editorSession.regionNameDraft.value?.sessionId != regionSessionAtDown) {
                         event?.changes?.forEach { it.consume() }
+                        Log.d("LongPressProbe", "loopBreak reason=regionSession")
                         break
                     }
                     if (gestureMove?.let { !moveIsLive(it) } == true) {
                         gestureMove?.let(::cancelMove)
                         event?.changes?.forEach { it.consume() }
+                        Log.d("LongPressProbe", "loopBreak reason=moveNotLive")
                         break
                     }
                     if (event == null) {
+                        Log.d("LongPressProbe", "timerFired elapsedMs=${SystemClock.uptimeMillis() - startTime}")
                         mode = "longPressPending"
                         // 長押し成立は視覚表示と振動で知らせる。drag の admission は touchSlop だけが決める。
                         pickupHint = when {
@@ -1613,6 +1624,7 @@ fun CanvasScreen(
                     val pressed = event.changes.filter { it.pressed }
                     val activeReleased = mode == "ink" && event.changes.any { it.id == drawingPointer && !it.pressed }
                     if (pressed.isEmpty() || activeReleased) {
+                        Log.d("LongPressProbe", "releaseEvent mode=$mode eventType=${event.type} elapsedMs=${SystemClock.uptimeMillis() - startTime}")
                         if (event.type != PointerEventType.Release) break
                         val feedbackRelease = event.motionEvent?.let {
                             it.actionMasked == MotionEvent.ACTION_UP &&
@@ -1690,6 +1702,7 @@ fun CanvasScreen(
                                 saveSnapshot()
                             }
                             "tap" -> {
+                                Log.d("LongPressProbe", "tapBranchTaken elapsedMs=${SystemClock.uptimeMillis() - startTime}")
                                 val native = event.motionEvent
                                 if (native == null || native.actionMasked == MotionEvent.ACTION_CANCEL ||
                                     native.flags and MotionEvent.FLAG_CANCELED != 0) break
@@ -1758,6 +1771,7 @@ fun CanvasScreen(
                                 finishToolInteraction(clearGuidance = false)
                             }
                             "move", "longPressPending" -> if (activeId != null) {
+                                Log.d("LongPressProbe", "longPressRelease mode=$mode dragAdmitted=$dragAdmitted inSelected=${activeId in latestSelectedIds.value} selectedEmpty=${latestSelectedIds.value.isEmpty()}")
                                 if (dragAdmitted) {
                                     val owner = gestureMove ?: break
                                     if (!moveIsLive(owner)) break
@@ -1795,7 +1809,10 @@ fun CanvasScreen(
                                 } else if (activeId !in latestSelectedIds.value && latestSelectedIds.value.isNotEmpty()) {
                                     selectedIds = latestSelectedIds.value + activeId
                                     guidance = "${selectedIds.size}個を選択"
-                                } else menuTarget = activeId
+                                } else {
+                                    menuTarget = activeId
+                                    Log.d("LongPressProbe", "menuTargetSet")
+                                }
                             } else guidance = null
                             "handle" -> if (activeId != null && handle != null) {
                                 val changed = when (handle) {
