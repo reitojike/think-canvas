@@ -57,12 +57,13 @@
 - 成立後のdrag中に「離すとmenu」と案内しない。通常のregion/作成案内を失わない。
 - multi-selection追加と集合移動を区別し、selectionそのものをpreviewから書き換えない。
 - imageのloading/placeholderでもpickupを示す。resource/Bitmapの寿命を変更しない。
+- pickupの表示（textのframe / shadow / dimmingを含む）はmoving IDsから導き、stateDescription、select / edit label、move gripはactual selectionだけから導く。pickupだけで選択済みとは伝えない。
 
 ## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: 要素の成立時にpickupとrelease/dragの結果を案内する。標準timeout/touchSlopとLongPress一回を維持する。
+- **FR-001**: 要素の成立時にpickupとrelease/dragの結果を案内する。標準timeout/touchSlopとLongPress一回を維持する。polite live regionで通知するのはpickupの提示だけとする。
 - **FR-002**: imageを含む既存element familyのtemporary pickup表示を揃え、通常/selected描画を維持する。
 - **FR-003**: blank、集合移動、選択追加、明示grip/handle、stylus/ink、TalkBackの意味を有限に分ける。
 - **FR-004**: cueはheld中保持し、slop admission、release、取消、Back、admissionで消す。既存owner/generation guardを維持する。
