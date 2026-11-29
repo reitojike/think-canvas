@@ -511,6 +511,50 @@ class NeutralInteractionTest {
     }
 
     @Test
+    fun contextMenuSplitInjectionStage1Verify() = withBoard {
+        // 第1段階では長押しからメニュー表示までを検証し、検索・選択・Back は対象外とする。
+        val noteNode = composeRule.onNodeWithContentDescription(note.text).fetchSemanticsNode()
+        val canvasNode = composeRule.onNodeWithContentDescription("キャンバス").fetchSemanticsNode()
+        val holdMillis = canvasNode.layoutInfo.viewConfiguration.longPressTimeoutMillis + 100L
+        var screenPoint = Offset.Zero
+        scenario.onActivity { activity ->
+            val rootLayoutInfo = generateSequence(noteNode.layoutInfo) { it.parentInfo }.last()
+            val windowPoint = rootLayoutInfo.coordinates.localToWindow(noteNode.boundsInRoot.center)
+            val decor = activity.window.decorView
+            val screenOrigin = IntArray(2).also(decor::getLocationOnScreen)
+            val windowOrigin = IntArray(2).also(decor::getLocationInWindow)
+            screenPoint = windowPoint + Offset(
+                (screenOrigin[0] - windowOrigin[0]).toFloat(),
+                (screenOrigin[1] - windowOrigin[1]).toFloat(),
+            )
+        }
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val downTime = SystemClock.uptimeMillis()
+        fun sendPointer(action: Int) {
+            val event = MotionEvent.obtain(
+                downTime, SystemClock.uptimeMillis(), action, screenPoint.x, screenPoint.y, 0,
+            )
+            try {
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                instrumentation.sendPointerSync(event)
+            } finally {
+                event.recycle()
+            }
+        }
+
+        sendPointer(MotionEvent.ACTION_DOWN)
+        try {
+            Thread.sleep(holdMillis)
+        } finally {
+            sendPointer(MotionEvent.ACTION_UP)
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription("削除").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
     fun armedSpatialToolAndInkToolSurviveActivityRecreation() = withBoard {
         composeRule.onNodeWithContentDescription("図形ツールを開く").performClick()
         composeRule.waitForIdle()
