@@ -38,6 +38,7 @@
 - haptic無効・非対応端末でも既存の表示・操作・保存が成立する。
 - selected move grip、resize、pan/pinch、lasso、accessibility actionには新しい振動を追加しない。
 - stylusは既存のink優先を維持し、touchと同じ筆記無振動規則を使う。
+- ACTION_CANCEL / FLAG_CANCELED では成功feedbackを通知しない。native取消で既存の確定が残る問題は [#115](https://github.com/reitojike/think-canvas/issues/115) に分離し、本仕様では保存・操作結果を変えない。
 
 ## Requirements
 

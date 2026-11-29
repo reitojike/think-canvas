@@ -48,6 +48,19 @@ SessionにBoardState、saveState、TextEditorSession、ViewportHistoryを持ち�
 別のeditorを閉じないことが境界です。Roomとqueueの契約は
 [ボードの保存とデータ寿命](board-persistence.md)を参照します。
 
+## 囲み名editorと破棄確認
+
+- `RegionNameDraft`: `id` / `name` / `originalName` / `sessionId`。変更判定は `name != originalName`。`sessionId` は copy で保持し、再 entry で新規発行する。テキスト部分と同じく `TextEditorSession` に置き、同 process の再生成を越えて保持するが、Room へは永続化しない。
+- 破棄確認 target: family と sessionId を組み合わせた文字列で識別し、同じ editor だけが破棄できる。dismiss は target だけを解除する。
+- 遷移: Editing → Back → 変更なしなら Closed、変更ありなら Confirming。Confirming → Continue / dismiss → Editing、Discard → Closed。save guard 中は遷移しない。
+- schema・履歴・保存 ownership は変更しない。新しい囲みの名前の破棄は名前 session だけを閉じ、作成・保存済みの囲みは削除しない。
+
+## 他featureの一時状態と保存境界
+
+- 007 の tools: `SpatialTool` / `InkKind` / `toolsExpanded` は saved-instance state へ保持する。preview と pointer 列は再生成で取り消す。
+- 016 の pickupHint: nullable な案内文字列で、永続化しない。null は準備案内なし。通常 guidance と独立し、UI では pickup を優先する。成立 → held は保持し、slop 超過 / UP / cancel / Back / guard 失効 / pinch / stylus 切替で null に戻す。pointerInput の key には入れない。moving IDs は表示だけを導き、selection と Room は変更しない。
+- 014 の feedback: 新規データモデルなし。feedback は既存 gesture 成立または作成・変更確定の副作用に限る。BoardSnapshot、Room schema、save acknowledgement、Undo/Redo、viewport history へ格納しない。テスト recorder は CompositionLocal に限り、本番 public API に注入点を足さない。
+
 ## 検証の入口と未確認の扱い
 
 - [TextPrimaryAction](../../app/src/main/java/com/thinkcanvas/canvas/TextPrimaryAction.kt) と
@@ -58,5 +71,5 @@ SessionにBoardState、saveState、TextEditorSession、ViewportHistoryを持ち�
 - native IMEの問題と隔離は[専用runbook](../runbooks/ime-quarantine.md)とIssue #106で扱います。
   文書の整理や一部suiteの成功を、未解明問題の解決や実機での再検証とみなしません。
 
-詳細なpointer arbitration、囲み名・画像説明の取消、IME/window focus制御はこの抽出の対象外です。
+詳細なpointer arbitration、画像説明の取消、IME/window focus制御はこの抽出の対象外です。囲み名の状態所有権は、上記「囲み名editorと破棄確認」の範囲で本書へ移しました。
 元の007/012/013の契約と実装を参照し、未照合の部分を一般化しません。

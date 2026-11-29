@@ -52,7 +52,7 @@
 
 - **FR-001**: 通常状態は未確定editor・armed creation tool・wet preview・不要なIME/focus・旧chrome hit targetを持たず、tap/pan/zoom/selectionを受理する。確定した選択とcontextual actionsは保持してよい。
 - **FR-002**: IME非表示のBackで、未入力新規・変更なし既存の編集は無保存で閉じる。変更ありは破棄確認し、明示「破棄する」だけが未確定変更を破棄する。
-- **FR-003**: 「編集を続ける」・確認のBack・外側dismissは編集を保持する。確認表示時は入力focus・IMEを解除し、未確定内容は保持する。確認後の破棄は同じ編集sessionだけに適用する。
+- **FR-003**: 「編集を続ける」・確認のBack・外側dismissは編集を保持する。確認表示時は入力focus・IMEを解除し、未確定内容は保持する。確認が解除された場合は編集focusへ復帰する。確認後の破棄は同じ編集sessionだけに適用する。
 - **FR-004**: Spec 006の外側タップ・Done・明示Cancel・validation・save/ack/retryを維持する。Backは今回のPO判断により追加する終了操作であり、外側タップとは意味を分ける。
 - **FR-005**: 四角・丸・囲み・矢印・lassoは既存のone-shot完了と選択を維持する。囲み名入力は作成ツールとは別のeditorとする。
 - **FR-006**: inkは連続描画を維持し、Back・明示終了で未確定strokeを取り消す。作成・移動・resize等のpreviewも終了後に古いgestureから確定しない。
@@ -87,6 +87,7 @@
 - 外側の指drag、long-press、multi-touch、CANCEL / FLAG_CANCELEDは確定せずcanvas操作もしない。sequenceをconsumeし、下書き・入力・囲み選択・board・保存・content history・viewportを保持する。以前の「編集中の長押しdragをmove ownerへ渡す」期待は、この承認済み不変条件へ置き換える。
 - Stylusで始まる入力は既存ink経路を維持し、囲み名を確定しない。editor内のfield・Doneと既存アクセシビリティ操作を保持する。
 - 保存・acknowledgement guard、stale session / DOWN世代guard、focus / IME / chrome cleanup、Back・lifecycle契約を維持する。window focus lossやActivity recreationだけでは確定しない。標準Compose入力処理と既存save authorityを使い、generic frameworkやshared editor再設計を追加しない。
+- Backによる終了受理時は、preview前のDOWNも同期に失効させる。main / Initial の両pointer loopはDOWNの世代とlive世代を照合し、古いMOVE / UPで選択・編集・内容確定を復活させない。既存priorityを選ぶ前にpreview / 選択を消さない。editor外のTouchはInitial passでDOWNから全eventをconsumeし、main routerは `requireUnconsumed = false` でDOWNを読むため、active region sessionのTouchを別途admitしない。
 
 ## Issue #112: 展開paletteの外側tap
 
