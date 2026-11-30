@@ -81,6 +81,15 @@ CanvasScreen の `editHistory` は既存の BoardState の Undo/Redo を一回�
 一つでも画面外または semantic に不可視なら変更範囲を表示し、単独の text は focus、その他は fit します。
 この表示移動は内容・編集Redo・保存を追加変更せず、視点履歴だけに記録します。
 
+## IME表示中の入力欄の表示補助（Issue #104）
+
+利用者の操作契約は [視点履歴の Living Spec](../../specs/010-viewport-history/spec.md) の FR-008 を参照します。ここでは表示補助の設計だけを扱います。
+
+- IME 表示中は、入力欄だけを測定済み canvas 内の表示範囲へ一時的に配置します。表示範囲は、入力欄の幅 166dp、最大高さ 150dp、toolbar 54dp と現在の倍率から求めます。入力欄が表示範囲より大きい場合は、上端・左端に置きます。
+- この一時配置は world 座標・camera へ書き戻しません。保存と選択は元の world 座標を使い、hit 判定は既存の実表示 bounds を使います。
+- IME が隠れたら通常の worldToScreen 位置へ戻します。履歴の restore、独自の keyboard offset、固定 pixel 補正、復帰 delay、永続状態は追加しません。
+- `ViewportHistory.resize`（旧 size の world 中心を新 size へ写す）と既存の入力所有権は維持します。
+
 ## 検証の入口と残る境界
 
 - [ViewportHistoryTest](../../app/src/test/java/com/thinkcanvas/canvas/ViewportHistoryTest.kt):
@@ -92,4 +101,4 @@ CanvasScreen の `editHistory` は既存の BoardState の Undo/Redo を一回�
 
 テストの存在は今回の実行成功や全要素familyの実機検証を示しません。実行結果と未確認事項は
 関連 Issue / PR で追跡し、IMEの未解明事象は[隔離runbook](../runbooks/ime-quarantine.md)に従います。
-IMEの表示補助・入力所有権や010の過去の検証記録は今回移設していません。
+入力所有権や010の過去の検証記録は今回移設していません。
