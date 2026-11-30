@@ -13,7 +13,8 @@
   変更計画・差分・進捗・検証記録は該当 Issue / PR で確認します。
 - 既存機能の変更では該当する Living Spec を更新します。タスクごとの番号付き spec、plan、
   tasks をリポジトリに積み上げません。Spec Kit は必要な検討を助ける作業手段であり、
-  生成物の名前だけで現在仕様とみなしません。既存の補助資料の扱いは
+  生成物の名前だけで現在仕様とみなしません。過去の計画・調査・検証の記録は
+  リポジトリに残さず、Git の履歴と Issue / PR で追います。資料の扱いの詳細は
   [文書の責務](docs/runbooks/change-review.md#文書の責務)を確認します。
 - 作業の停止条件と手順の入口は [変更とレビューの案内](docs/runbooks/change-review.md) を確認します。
   PR 前は [検証手順](docs/runbooks/pre-pr-verification.md)、PR 後は
