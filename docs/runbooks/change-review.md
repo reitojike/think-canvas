@@ -30,8 +30,10 @@ Android の実機配布と確認方法は [Android 実機確認](device-verifica
 - **機械的な契約**: 実装・schema・テスト・CI が実行時の根拠です。仕様との衝突は変更前に
   解消し、古い文書を一律に優先したり、実装済みという理由だけで未承認の挙動を正当化しません。
 
-既存 `specs` の plan / research / data-model / contracts / quickstart 等は、過去の計画と
-現在も必要な契約が混在しています。ファイル名だけで現行の正本とも廃棄可能な履歴とも判断
-しません。該当部分を読む際は現行 spec・実装・Issue / PR と照合し、必要な契約を抽出して
-参照を付け替えるまでは保持します。tasks / checklist のチェック状態を現在の完了証拠とせず、
-最新 Issue / PR の証拠を確認します。未分類資料の整理は #205 で追跡します。
+`specs` に残すのは、現行仕様である spec.md と、現在も必要な契約である data-model /
+contracts です。過去の計画・調査・検証・作業の記録（plan / research / quickstart /
+tasks / checklists）は #205 で作業ツリーから外し、履歴は Git と Issue / PR で追います。
+例外として、`specs/010-viewport-history` の記録一式は Issue #106 の判断が終わるまで
+保持します。また、README から参照する 008 / 013 の quickstart と、現行の設計文書が
+参照する 013 の tasks は、参照の付け替えが決まるまで保持します。tasks / checklist の
+チェック状態を現在の完了証拠とせず、最新 Issue / PR の証拠を確認します。
