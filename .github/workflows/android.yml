@@ -34,6 +34,8 @@ jobs:
           cache-provider: basic
       - name: Android lint
         run: ./gradlew :app:lintDebug --no-daemon
+      - name: Detekt
+        run: ./gradlew :app:detekt --no-daemon
       - name: Room schema の差分確認
         run: |
           ./gradlew :app:kspDebugKotlin --no-daemon

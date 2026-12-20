@@ -78,8 +78,8 @@ debug APK と internal APK は applicationId と署名が異なり、端末上�
 - Spec Kit の操作には Python 環境と `uv` が必要です
 
 `compileSdk` / `targetSdk` は Android 17 / API 37、`minSdk` は API 30 です。
-[Android checks](.github/workflows/android.yml) は Ubuntu 26.04 / JDK 25 で lint・単体テスト・
-debug build・Room schema の差分・公開情報境界を確認します。必須の Gradle Managed Device
+[Android checks](.github/workflows/android.yml) は Ubuntu 26.04 / JDK 25 で lint・Detekt・
+単体テスト・debug build・Room schema の差分・公開情報境界を確認します。必須の Gradle Managed Device
 （GMD）は Pixel 9 / Android 17（API 37、`google_apis`、`x86_64`）で、
 `:app:pixel9Api37DebugAndroidTest` を実行します。
 Windows ローカルの GMD 検証は [Windows GMD 検証](docs/runbooks/windows-android-gmd.md) を参照してください。
@@ -95,12 +95,17 @@ Android Studio が作成する `local.properties` は追跡しません。コマ
 
 ```powershell
 .\gradlew.bat :app:lintDebug
+.\gradlew.bat :app:detekt
 .\gradlew.bat :app:testDebugUnitTest
 .\gradlew.bat :app:assembleDebug
 ```
 
 macOS / Linux では各 Gradle コマンドの先頭を `./gradlew` に置き換えます。ビルド成果物は
 `app/build/outputs/apk/debug/` に作成されます。
+
+Detekt の設定は [config/detekt/detekt.yml](config/detekt/detekt.yml) です。既存コードの警告は
+[config/detekt/baseline.xml](config/detekt/baseline.xml) で許容し、新しいコードや変えたコードの
+警告だけを検出します。
 
 ## Spec Kit
 
