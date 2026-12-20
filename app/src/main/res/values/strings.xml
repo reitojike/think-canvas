@@ -94,10 +94,10 @@
     <string name="canvas_target_ink">描画</string>
     <string name="canvas_target_arrow">矢印</string>
     <string name="canvas_target_image">画像</string>
-    <string name="canvas_indicator_search">現在の検索結果、%1$d件目、%2$sへ移動</string>
+    <string name="canvas_indicator_search">現在の検索結果、%1$s件目、%2$sへ移動</string>
     <string name="canvas_indicator_selection_single">選択対象、%1$sへ移動</string>
-    <string name="canvas_indicator_selection_group">選択対象、%1$d個のまとまりへ移動</string>
-    <string name="canvas_selected_count">%1$d個を選択</string>
+    <string name="canvas_indicator_selection_group">選択対象、%1$s個のまとまりへ移動</string>
+    <string name="canvas_selected_count">%1$s個を選択</string>
     <string name="canvas_action_gap_right">中央から右に余白を作る</string>
     <string name="canvas_action_gap_down">中央から下に余白を作る</string>
     <string name="canvas_pickup_gap">ドラッグして余白を作る</string>
@@ -116,7 +116,7 @@
     <string name="canvas_remove_from_selection">選択から外す</string>
     <string name="canvas_search_field">ボード内を探す</string>
     <string name="canvas_search_none">0件</string>
-    <string name="canvas_search_position">%1$d件目、全%2$d件</string>
+    <string name="canvas_search_position">%1$s件目、全%2$s件</string>
     <string name="canvas_search_previous">前の検索結果</string>
     <string name="canvas_search_next">次の検索結果</string>
     <string name="canvas_search_close">検索を閉じる</string>
@@ -212,8 +212,8 @@
     <string name="arrow_anchor_right">右側</string>
     <string name="arrow_anchor_top">上側</string>
     <string name="arrow_anchor_bottom">下側</string>
-    <string name="arrow_target_text">文字 %1$d: %2$s</string>
-    <string name="arrow_target_image">画像 %1$d: %2$s</string>
+    <string name="arrow_target_text">文字 %1$s: %2$s</string>
+    <string name="arrow_target_image">画像 %1$s: %2$s</string>
     <string name="arrow_attach_start_title">矢印の始点を接続</string>
     <string name="arrow_attach_end_title">矢印の終点を接続</string>
     <string name="arrow_attach_target">接続先</string>

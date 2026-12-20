@@ -44,7 +44,7 @@ fun ArrowAttachmentDialog(
 ) {
     val strings = LocalResources.current
     val targets = snapshot.texts.filter { projection.visible(it.id) }.mapIndexed { index, text ->
-        text.id to strings.getString(R.string.arrow_target_text, index + 1, text.text.lineSequence().first().take(24))
+        text.id to strings.getString(R.string.arrow_target_text, (index + 1).toString(), text.text.lineSequence().first().take(24))
     } + snapshot.shapes.filter { projection.visible(it.id) }.mapIndexed { index, shape ->
         val kind = when (shape.kind) {
             ShapeKind.RECTANGLE -> strings.getString(R.string.shape_kind_rectangle)
@@ -53,7 +53,7 @@ fun ArrowAttachmentDialog(
         }
         shape.id to "$kind ${index + 1}${shape.name.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""}"
     } + snapshot.images.filter { projection.visible(it.id) }.mapIndexed { index, image ->
-        image.id to strings.getString(R.string.arrow_target_image, index + 1,
+        image.id to strings.getString(R.string.arrow_target_image, (index + 1).toString(),
             image.altText.ifBlank { strings.getString(R.string.image_description_fallback) }.take(24))
     }
     val current = (if (endKind == HandleKind.FROM) arrow.from else arrow.to) as? ArrowEnd.Attached

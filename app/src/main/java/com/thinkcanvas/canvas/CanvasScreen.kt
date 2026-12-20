@@ -455,11 +455,11 @@ fun CanvasScreen(
 
     val indicatorTargets = if (indicatorsAllowed()) buildList {
         currentMatch?.let { match -> add(IndicatorTarget(IndicatorKind.SEARCH, setOf(match.id),
-            match.bounds, resources.getString(R.string.canvas_indicator_search, searchPosition + 1, targetName(match.id)))) }
+            match.bounds, resources.getString(R.string.canvas_indicator_search, (searchPosition + 1).toString(), targetName(match.id)))) }
         renderedGeometry.union(selectedIds)?.let { bounds ->
             add(IndicatorTarget(IndicatorKind.SELECTION, selectedIds, bounds,
                 if (selectedIds.size == 1) resources.getString(R.string.canvas_indicator_selection_single, targetName(selectedIds.single()))
-                else resources.getString(R.string.canvas_indicator_selection_group, selectedIds.size)))
+                else resources.getString(R.string.canvas_indicator_selection_group, selectedIds.size.toString())))
         }
     } else emptyList()
     val indicatorGap = with(density) { 8.dp.toPx() }
@@ -1082,7 +1082,7 @@ fun CanvasScreen(
         if (id !in selectedIds) return false
         selectedIds = selectedIds - id
         if (selectedId == id) selectedId = null
-        guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+        guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
         return true
     }
 
@@ -1101,7 +1101,7 @@ fun CanvasScreen(
             }
             TextPrimaryAction.ADD_TO_SELECTION -> {
                 selectedIds = selection + id
-                guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+                guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
             }
             TextPrimaryAction.REMOVE_FROM_SELECTION -> removeSelection(id)
         }
@@ -1120,7 +1120,7 @@ fun CanvasScreen(
         } else if (selectedIds.size > 1) {
             if (id in selectedIds) return removeSelection(id)
             selectedIds = selectedIds + id
-            guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+            guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
         } else if (id in selectedIds && region != null) {
             openRegionName(id, region.name)
         } else {
@@ -1768,7 +1768,7 @@ fun CanvasScreen(
                                     DetailedRenderFacts.ARROW_ENDPOINT_OFFSET_DP * density.density /
                                         latestViewport.value.scale)
                                 selectedId = selectedIds.singleOrNull()?.takeIf { id -> board.elements.any { it.id == id } }
-                                guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+                                guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                 finishToolInteraction(clearGuidance = false)
                             }
                             "move", "longPressPending" -> if (activeId != null) {
@@ -1808,7 +1808,7 @@ fun CanvasScreen(
                                     }
                                 } else if (activeId !in latestSelectedIds.value && latestSelectedIds.value.isNotEmpty()) {
                                     selectedIds = latestSelectedIds.value + activeId
-                                    guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+                                    guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                 } else menuTarget = activeId
                             } else guidance = null
                             "handle" -> if (activeId != null && handle != null) {
@@ -2078,7 +2078,7 @@ fun CanvasScreen(
             onAdd = { id ->
                 if (saveBlocked() || id in selectedIds) false else {
                     selectedIds = selectedIds + id
-                    guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+                    guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                     true
                 }
             },
@@ -2207,7 +2207,7 @@ fun CanvasScreen(
                                     else CustomAccessibilityAction(resources.getString(R.string.canvas_add_to_selection)) {
                                         if (saveBlocked()) false else {
                                             selectedIds = selectedIds + element.id
-                                            guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+                                            guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                             true
                                         }
                                     },
@@ -2371,7 +2371,7 @@ fun CanvasScreen(
                         if (searchMatches.isEmpty()) stringResource(R.string.canvas_search_none) else "${searchPosition + 1} / ${searchMatches.size}",
                         color = muted, fontSize = 12.sp,
                         modifier = Modifier.semantics { contentDescription =
-                            if (searchMatches.isEmpty()) resources.getString(R.string.canvas_search_none) else resources.getString(R.string.canvas_search_position, searchPosition + 1, searchMatches.size) })
+                            if (searchMatches.isEmpty()) resources.getString(R.string.canvas_search_none) else resources.getString(R.string.canvas_search_position, (searchPosition + 1).toString(), searchMatches.size.toString()) })
                     IconButton(onClick = { focusMatch(searchIndex(searchPosition, -1, searchMatches.size)) },
                         enabled = searchMatches.isNotEmpty(), modifier = Modifier.size(44.dp)
                             .semantics { contentDescription = resources.getString(R.string.canvas_search_previous) }) {
@@ -2516,7 +2516,7 @@ fun CanvasScreen(
                                             DetailedRenderFacts.ARROW_ENDPOINT_OFFSET_DP * density.density /
                                                 viewport.scale)
                                         selectedId = null
-                                        guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size)
+                                        guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                         true
                                     }
                                     SpatialTool.NONE -> false
@@ -2567,7 +2567,7 @@ fun CanvasScreen(
             })
 
             val message = if (inkTool != null) resources.getString(R.string.canvas_ink_hint) else pickupHint ?: guidance ?: when (tool) {
-                SpatialTool.NONE -> if (selectedIds.size > 1) resources.getString(R.string.canvas_selected_count, selectedIds.size) else null
+                SpatialTool.NONE -> if (selectedIds.size > 1) resources.getString(R.string.canvas_selected_count, selectedIds.size.toString()) else null
                 SpatialTool.LASSO -> resources.getString(R.string.canvas_lasso_hint)
                 SpatialTool.ARROW -> resources.getString(R.string.canvas_arrow_hint)
                 else -> resources.getString(R.string.canvas_shape_hint, resources.getString(tool.labelRes))
