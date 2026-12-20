@@ -43,7 +43,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +89,41 @@ private fun editedDate(epochMillis: Long): String {
         stringResource(R.string.board_list_edited_date_pattern), Locale.JAPAN))
 }
 
+@Composable
+private fun BoardSearchField(query: String, matchCount: Int, onQueryChange: (String) -> Unit,
+                             onClose: () -> Unit) {
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val fieldDescription = stringResource(R.string.board_list_search_field)
+    val closeDescription = stringResource(R.string.board_list_search_close)
+    val countText = stringResource(R.string.board_list_search_count, matchCount.toString())
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp).height(44.dp)
+        .border(1.dp, CanvasPalette.CardBorder, RoundedCornerShape(12.dp)),
+        verticalAlignment = Alignment.CenterVertically) {
+        BasicTextField(query, onValueChange = onQueryChange, singleLine = true,
+            textStyle = TextStyle(color = ink, fontSize = 15.sp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(focusRequester)
+                .semantics { contentDescription = fieldDescription },
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) Text(fieldDescription, color = muted, fontSize = 15.sp)
+                    inner()
+                }
+            })
+        if (query.isNotBlank()) Text(countText, color = muted, fontSize = 12.sp,
+            modifier = Modifier.padding(start = 8.dp).semantics {
+                liveRegion = LiveRegionMode.Polite
+            })
+        TextButton(onClick = { focusManager.clearFocus(); onClose() },
+            modifier = Modifier.size(44.dp).semantics { contentDescription = closeDescription }) {
+            Text("×", color = ink, fontSize = 18.sp)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun BoardListScreen(
@@ -96,6 +143,12 @@ fun BoardListScreen(
     var renaming by remember { mutableStateOf(false) }
     var renameValue by remember { mutableStateOf("") }
     var deleteId by remember { mutableStateOf<Long?>(null) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val untitledName = stringResource(R.string.board_name)
+    val visibleBoards = remember(boards, searchOpen, searchQuery, untitledName) {
+        if (searchOpen) boards.searchBoards(searchQuery, untitledName) else boards
+    }
     val selected = boards.firstOrNull { it.details.id == selectedId }
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
@@ -114,13 +167,27 @@ fun BoardListScreen(
                 bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.board_list_title), color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
+                if (boards.isNotEmpty() && !searchOpen) {
+                    val searchOpenDescription = stringResource(R.string.board_list_search_open)
+                    TextButton(onClick = { searchOpen = true }, modifier = Modifier.height(44.dp)
+                        .semantics { contentDescription = searchOpenDescription }) {
+                        Text(stringResource(R.string.board_list_search), color = muted, fontSize = 13.sp)
+                    }
+                }
                 TextButton(onClick = onHelp, modifier = Modifier.height(44.dp)) {
                     Text(stringResource(R.string.board_list_help), color = muted, fontSize = 13.sp)
                 }
             }
+            if (boards.isNotEmpty() && searchOpen) BoardSearchField(searchQuery, visibleBoards.size,
+                onQueryChange = { searchQuery = it },
+                onClose = { searchOpen = false; searchQuery = "" })
             if (boards.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.board_list_empty), color = muted)
+                }
+            } else if (visibleBoards.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.board_list_search_none), color = muted)
                 }
             } else {
                 LazyVerticalGrid(columns = GridCells.Fixed(2),
@@ -129,7 +196,7 @@ fun BoardListScreen(
                         start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                    items(boards, key = { it.details.id }) { board ->
+                    items(visibleBoards, key = { it.details.id }) { board ->
                         val name = displayName(board.details.name)
                         val edited = editedDate(board.details.updatedAt)
                         val cardDescription = stringResource(R.string.board_list_card_description, name, edited)
