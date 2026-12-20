@@ -66,6 +66,7 @@
     <ID>InjectDispatcher:MainActivity.kt:MainActivity$Default</ID>
     <ID>InjectDispatcher:ShareImportViewModel.kt:ShareImportViewModel$IO</ID>
     <ID>LargeClass:MainActivity.kt:MainActivity : ComponentActivity</ID>
+    <ID>LongMethod:ArrowAttachmentDialog.kt:@Composable fun ArrowAttachmentDialog</ID>
     <ID>LongMethod:BoardListScreen.kt:@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class) @Composable fun BoardListScreen</ID>
     <ID>LongMethod:BoardSessionViewModel.kt:BoardSessionViewModel$private fun startSave</ID>
     <ID>LongMethod:BoardThumbnail.kt:internal fun drawBoardThumbnail</ID>
@@ -104,11 +105,8 @@
     <ID>MagicNumber:ArrowAttachmentDialog.kt:AttachmentAnchor.LEFT$.5f</ID>
     <ID>MagicNumber:ArrowAttachmentDialog.kt:AttachmentAnchor.RIGHT$.5f</ID>
     <ID>MagicNumber:ArrowAttachmentDialog.kt:AttachmentAnchor.TOP$.5f</ID>
-    <ID>MagicNumber:BoardListScreen.kt:0xFFB1ACA5</ID>
-    <ID>MagicNumber:BoardListScreen.kt:0xFFEEECE8</ID>
     <ID>MagicNumber:BoardState.kt:BoardState$80</ID>
     <ID>MagicNumber:BoardThumbnail.kt:.5f</ID>
-    <ID>MagicNumber:BoardThumbnail.kt:0xFFF7F6F4</ID>
     <ID>MagicNumber:BoardThumbnail.kt:102</ID>
     <ID>MagicNumber:BoardThumbnail.kt:16</ID>
     <ID>MagicNumber:BoardThumbnail.kt:22</ID>
@@ -118,9 +116,7 @@
     <ID>MagicNumber:BoardThumbnail.kt:3f</ID>
     <ID>MagicNumber:BoardThumbnail.kt:8</ID>
     <ID>MagicNumber:BoardThumbnail.kt:8f</ID>
-    <ID>MagicNumber:CanvasControls.kt:0xFF23211E</ID>
     <ID>MagicNumber:CanvasScreen.kt:.15f</ID>
-    <ID>MagicNumber:CanvasScreen.kt:0xFFB1ACA5</ID>
     <ID>MagicNumber:CanvasScreen.kt:10f</ID>
     <ID>MagicNumber:CanvasScreen.kt:12f</ID>
     <ID>MagicNumber:CanvasScreen.kt:14f</ID>
@@ -128,7 +124,6 @@
     <ID>MagicNumber:CanvasScreen.kt:1800</ID>
     <ID>MagicNumber:CanvasScreen.kt:22f</ID>
     <ID>MagicNumber:CanvasScreen.kt:24f</ID>
-    <ID>MagicNumber:CanvasScreen.kt:30</ID>
     <ID>MagicNumber:CanvasScreen.kt:30f</ID>
     <ID>MagicNumber:CanvasScreen.kt:340</ID>
     <ID>MagicNumber:CanvasScreen.kt:3f</ID>
@@ -140,8 +135,6 @@
     <ID>MagicNumber:ExportTypography.kt:ExportTypography.Companion$15f</ID>
     <ID>MagicNumber:ExportTypography.kt:ExportTypography.Companion$21f</ID>
     <ID>MagicNumber:ExportTypography.kt:ExportTypography.Companion$22.5f</ID>
-    <ID>MagicNumber:GuideSheet.kt:0xFF23211E</ID>
-    <ID>MagicNumber:GuideSheet.kt:0xFF8D8882</ID>
     <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$10L</ID>
     <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$12</ID>
     <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$216</ID>
@@ -161,25 +154,15 @@
     <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$65535</ID>
     <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$90</ID>
     <ID>MagicNumber:ImageDelivery.kt:ImageDelivery$100</ID>
-    <ID>MagicNumber:ImageDelivery.kt:ImageDelivery$29</ID>
     <ID>MagicNumber:ImageElement.kt:36</ID>
     <ID>MagicNumber:ImageElement.kt:ImageElement$0.0001</ID>
-    <ID>MagicNumber:ImageElements.kt:0xFF8D8882</ID>
-    <ID>MagicNumber:ImageElements.kt:0xFFC54B32</ID>
-    <ID>MagicNumber:ImageElements.kt:0xFFE9E6E1</ID>
     <ID>MagicNumber:ImageElements.kt:1.2f</ID>
     <ID>MagicNumber:ImageElements.kt:16f</ID>
     <ID>MagicNumber:ImageResources.kt:ImageResources$128</ID>
     <ID>MagicNumber:InkLayer.kt:0.1f</ID>
-    <ID>MagicNumber:InkLayer.kt:0x19C54B32</ID>
-    <ID>MagicNumber:InkLayer.kt:0x76C54B32</ID>
-    <ID>MagicNumber:InkLayer.kt:0xFFC54B32</ID>
     <ID>MagicNumber:InkLayer.kt:16f</ID>
     <ID>MagicNumber:InkLayer.kt:64</ID>
     <ID>MagicNumber:InkLayer.kt:8f</ID>
-    <ID>MagicNumber:MainActivity.kt:MainActivity$0xFF23211E</ID>
-    <ID>MagicNumber:MainActivity.kt:MainActivity$0xFFC54B32</ID>
-    <ID>MagicNumber:MainActivity.kt:MainActivity$0xFFFCFCFB</ID>
     <ID>MagicNumber:OffscreenIndicators.kt:180f</ID>
     <ID>MagicNumber:PngValidation.kt:0xffffffffL</ID>
     <ID>MagicNumber:PngValidation.kt:10</ID>
@@ -204,11 +187,6 @@
     <ID>MagicNumber:SharePlan.kt:16_000_000</ID>
     <ID>MagicNumber:SharePlan.kt:24</ID>
     <ID>MagicNumber:SharePlan.kt:4096</ID>
-    <ID>MagicNumber:ShareSheet.kt:0xFF8D8882</ID>
-    <ID>MagicNumber:ShareSheet.kt:0xFFEEECE8</ID>
-    <ID>MagicNumber:ShareSheet.kt:0xFFF3F2EF</ID>
-    <ID>MagicNumber:ShareSheet.kt:0xFFFCFCFB</ID>
-    <ID>MagicNumber:SpatialElements.kt:0xFFFCFCFB</ID>
     <ID>MagicNumber:SpatialElements.kt:14f</ID>
     <ID>MagicNumber:SpatialElements.kt:16f</ID>
     <ID>MagicNumber:SpatialElements.kt:40</ID>
@@ -229,39 +207,85 @@
     <ID>MatchingDeclarationName:CanvasControls.kt:SpatialTool</ID>
     <ID>MatchingDeclarationName:ImageDescriptionDialog.kt:ImageDescriptionDraft</ID>
     <ID>MatchingDeclarationName:InkLayer.kt:InkPreview</ID>
+    <ID>MaxLineLength:ArrowAttachmentDialog.kt:text.id to strings.getString(R.string.arrow_target_text, (index + 1).toString(), text.text.lineSequence().first().take(24))</ID>
+    <ID>MaxLineLength:ArrowAttachmentDialog.kt:title = { Text(stringResource(if (endKind == HandleKind.FROM) R.string.arrow_attach_start_title else R.string.arrow_attach_end_title)) }</ID>
+    <ID>MaxLineLength:BoardListScreen.kt:R.string.board_action_delete -&gt; { deleteId = selected.details.id; selectedId = null }</ID>
+    <ID>MaxLineLength:BoardListScreen.kt:R.string.board_action_duplicate -&gt; { onDuplicate(selected.details.id); selectedId = null }</ID>
+    <ID>MaxLineLength:BoardListScreen.kt:R.string.board_action_share -&gt; { onShare(selected.details.id); selectedId = null }</ID>
+    <ID>MaxLineLength:BoardListScreen.kt:Text</ID>
+    <ID>MaxLineLength:BoardListScreen.kt:colors = ButtonDefaults.buttonColors(containerColor = ink)</ID>
+    <ID>MaxLineLength:BoardListScreen.kt:dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.board_delete_cancel)) } }</ID>
+    <ID>MaxLineLength:BoardThumbnail.kt:val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasPalette.THUMBNAIL_REGION_FILL_ARGB; style = Paint.Style.FILL }</ID>
     <ID>MaxLineLength:CanvasDatabase.kt:CanvasDao$arrows.map { it.boardId }</ID>
     <ID>MaxLineLength:CanvasScreen.kt:)</ID>
     <ID>MaxLineLength:CanvasScreen.kt:.</ID>
-    <ID>MaxLineLength:CanvasScreen.kt:&lt;no name provided&gt;$if</ID>
     <ID>MaxLineLength:CanvasScreen.kt:&lt;no name provided&gt;$override</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:?.</ID>
     <ID>MaxLineLength:CanvasScreen.kt:Box</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:CustomAccessibilityAction(resources.getString(R.string.canvas_remove_from_selection)) { removeSelection(element.id) }</ID>
     <ID>MaxLineLength:CanvasScreen.kt:EditorOption</ID>
     <ID>MaxLineLength:CanvasScreen.kt:EditorOption(stringResource(R.string.menu_close), false, false, enabled = true) { menuTarget = null }</ID>
     <ID>MaxLineLength:CanvasScreen.kt:EditorOption(stringResource(if (saveFailed) R.string.retry else R.string.done), false, true, enabled = !saving) { commitDraft() }</ID>
     <ID>MaxLineLength:CanvasScreen.kt:ImageDescriptionDialog</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:SpatialTool.NONE -&gt; if (selectedIds.size &gt; 1) resources.getString(R.string.canvas_selected_count, selectedIds.size.toString()) else null</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:TextPrimaryAction.ADD_TO_SELECTION -&gt; resources.getString(R.string.canvas_add_to_selection)</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:TextPrimaryAction.REMOVE_FROM_SELECTION -&gt; resources.getString(R.string.canvas_remove_from_selection)</ID>
     <ID>MaxLineLength:CanvasScreen.kt:baseNavigationAllowed()</ID>
     <ID>MaxLineLength:CanvasScreen.kt:board.elements</ID>
     <ID>MaxLineLength:CanvasScreen.kt:displaySnapshot.images.filterIndexed { index, it -&gt; it != sourceSnapshot.images[index] }.map { it.id }</ID>
     <ID>MaxLineLength:CanvasScreen.kt:editorSession.imageDescriptionDraft.value?.let { "image:${it.sessionId}" } -&gt; closeImageDescription()</ID>
     <ID>MaxLineLength:CanvasScreen.kt:editorSession.regionNameDraft.value?.let { "region:${it.sessionId}" } -&gt; closeRegionName()</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:else</ID>
     <ID>MaxLineLength:CanvasScreen.kt:guidance</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:guidance = if (afterRegion == null) resources.getString(R.string.canvas_region_left, label) else resources.getString(R.string.canvas_region_entered, label)</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:guidance = resources.getString(R.string.canvas_tool_place, resources.getString(it.labelRes))</ID>
     <ID>MaxLineLength:CanvasScreen.kt:if</ID>
     <ID>MaxLineLength:CanvasScreen.kt:if (current.text.isEmpty()) Text(stringResource(R.string.write_hint), color = muted, fontSize = 14.sp)</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:if (searchMatches.isEmpty()) resources.getString(R.string.canvas_search_none) else resources.getString(R.string.canvas_search_position, (searchPosition + 1).toString(), searchMatches.size.toString())</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:if (searchMatches.isEmpty()) stringResource(R.string.canvas_search_none) else "${searchPosition + 1} / ${searchMatches.size}"</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:if (searchQuery.isEmpty()) Text(stringResource(R.string.canvas_search_field), color = muted, fontSize = 15.sp)</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:match.bounds</ID>
     <ID>MaxLineLength:CanvasScreen.kt:modifier</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:resources.getString(R.string.canvas_arrow_connected)</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:resources.getString(R.string.canvas_gap_horizontal)</ID>
     <ID>MaxLineLength:CanvasScreen.kt:selectedId = selectedIds.singleOrNull()?.takeIf { id -&gt; board.elements.any { it.id == id } }</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:snapshot.images.forEach { put(it.id, it.altText.ifBlank { resources.getString(R.string.canvas_target_image) }.take(32)) }</ID>
     <ID>MaxLineLength:CanvasScreen.kt:tool == SpatialTool.NONE</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:val</ID>
     <ID>MaxLineLength:CanvasScreen.kt:val width = if (kind == ShapeKind.REGION) 200f else if (kind == ShapeKind.RECTANGLE) 120f else 110f</ID>
     <ID>MaxLineLength:CanvasScreen.kt:writeTracedDraft("existingMenu", Draft(id, element.x, element.y, element.text, element.kind, element.color))</ID>
     <ID>MaxLineLength:CanvasScreen.kt:}</ID>
     <ID>MaxLineLength:CanvasStore.kt:CanvasStore$val targets = (snapshot.texts.map { it.id } + snapshot.shapes.map { it.id } + snapshot.images.map { it.id }).toSet()</ID>
     <ID>MaxLineLength:ExportTypography.kt:ExportTypography.Companion$return</ID>
+    <ID>MaxLineLength:GuideViewModel.kt:GuideViewModel$state = state.failed(error.message ?: getApplication&lt;Application&gt;().getString(R.string.guide_save_failed))</ID>
+    <ID>MaxLineLength:ImageDescriptionDialog.kt:TextButton(onClick = onComplete, enabled = completable) { Text(stringResource(if (failed) R.string.retry else R.string.done)) }</ID>
     <ID>MaxLineLength:ImageElements.kt:Box</ID>
+    <ID>MaxLineLength:ImageElements.kt:CustomAccessibilityAction(strings.getString(R.string.canvas_edit_alt_text)) { onDescribe(image.id) }</ID>
+    <ID>MaxLineLength:ImageElements.kt:CustomAccessibilityAction(strings.getString(R.string.element_enlarge)) { onResize(image.id, 1.2f) }</ID>
+    <ID>MaxLineLength:ImageElements.kt:CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(image.id, 0f, 16f) }</ID>
+    <ID>MaxLineLength:ImageElements.kt:CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(image.id, -16f, 0f) }</ID>
+    <ID>MaxLineLength:ImageElements.kt:CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(image.id, 16f, 0f) }</ID>
+    <ID>MaxLineLength:ImageElements.kt:CustomAccessibilityAction(strings.getString(R.string.element_move_up)) { onMove(image.id, 0f, -16f) }</ID>
+    <ID>MaxLineLength:ImageElements.kt:CustomAccessibilityAction(strings.getString(R.string.element_shrink)) { onResize(image.id, 1f / 1.2f) }</ID>
+    <ID>MaxLineLength:ImageElements.kt:else</ID>
+    <ID>MaxLineLength:ImageElements.kt:if</ID>
+    <ID>MaxLineLength:ImageElements.kt:if (keys[image.id]?.let { resources?.failed(it) } == true) strings.getString(R.string.image_load_failed_suffix) else ""</ID>
+    <ID>MaxLineLength:ImageElements.kt:stateDescription = if (image.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)</ID>
     <ID>MaxLineLength:ImageImportViewModel.kt:ImageImportViewModel$if</ID>
+    <ID>MaxLineLength:InkLayer.kt:CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(element.id, 0f, 16f) }</ID>
+    <ID>MaxLineLength:InkLayer.kt:CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(element.id, -16f, 0f) }</ID>
+    <ID>MaxLineLength:InkLayer.kt:CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(element.id, 16f, 0f) }</ID>
+    <ID>MaxLineLength:InkLayer.kt:contentDescription = if (kind == InkKind.PEN) strings.getString(R.string.ink_pen_description) else strings.getString(R.string.ink_marker_description)</ID>
+    <ID>MaxLineLength:InkLayer.kt:stateDescription = if (element.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)</ID>
     <ID>MaxLineLength:InkStrokeRow.kt:InkStrokeRow.Companion$fun</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$AlertDialog</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$ShareImportReceiptRow(request.requestId, shown.id, request.elementId)</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$Text(stringResource(if (startupLoadFailed.value) R.string.failure_to_list else R.string.dialog_close))</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$boardSessions.saveStateFor(shown.id, shown.state.snapshot()).value is BoardSaveState.Failed</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$boardSessions.setShareSaveOperation { boardId, snapshot, receipt -&gt; store.saveShare(boardId, snapshot, receipt) }</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$destinationName = importBoards.value.firstOrNull { it.id == importState.request?.destinationId }?.name</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$dismissButton = { TextButton(onClick = { imageImports.hideFailure() }) { Text(stringResource(R.string.dialog_close)) } }</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$externalInteractionBlocked</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas }</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$if</ID>
@@ -270,9 +294,29 @@
     <ID>MaxLineLength:MainActivity.kt:MainActivity$importState.request?.destinationId</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$onHelp = { if (!shareImports.state.blocksCanvas &amp;&amp; !imageImports.state.blocksCanvas) guide.show() }</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$onShareSelection</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$}</ID>
     <ID>MaxLineLength:PngValidation.kt:var filter = pass.start + ((start - pass.start + pass.stride - 1) / pass.stride) * pass.stride</ID>
+    <ID>MaxLineLength:ShareImportDialog.kt:Text(board.name.ifBlank { stringResource(R.string.board_name) }, Modifier.padding(top = 12.dp))</ID>
+    <ID>MaxLineLength:ShareImportDialog.kt:TextButton(enabled = enabled, onClick = onChange) { Text(stringResource(R.string.share_import_change_destination)) }</ID>
+    <ID>MaxLineLength:ShareImportDialog.kt:TextButton(enabled = enabled, onClick = onCreate) { Text(stringResource(R.string.board_list_new_board)) }</ID>
+    <ID>MaxLineLength:ShareImportDialog.kt:onClick = onRetry</ID>
+    <ID>MaxLineLength:ShareImportDialog.kt:title = { Text(stringResource(if (picking) R.string.share_import_pick_title else R.string.share_import_title)) }</ID>
     <ID>MaxLineLength:ShareImportRequest.kt:ShareImportState$val</ID>
+    <ID>MaxLineLength:ShareSheet.kt:Text</ID>
+    <ID>MaxLineLength:SpatialElements.kt:.</ID>
+    <ID>MaxLineLength:SpatialElements.kt:CustomAccessibilityAction(strings.getString(R.string.arrow_bend)) { onHandle(arrow.id, HandleKind.BEND) }</ID>
+    <ID>MaxLineLength:SpatialElements.kt:CustomAccessibilityAction(strings.getString(R.string.arrow_connect_end)) { onConnect(arrow.id, HandleKind.TO) }</ID>
+    <ID>MaxLineLength:SpatialElements.kt:CustomAccessibilityAction(strings.getString(R.string.arrow_connect_start)) { onConnect(arrow.id, HandleKind.FROM) }</ID>
+    <ID>MaxLineLength:SpatialElements.kt:CustomAccessibilityAction(strings.getString(R.string.arrow_free_end)) { onHandle(arrow.id, HandleKind.TO) }</ID>
+    <ID>MaxLineLength:SpatialElements.kt:CustomAccessibilityAction(strings.getString(R.string.arrow_free_start)) { onHandle(arrow.id, HandleKind.FROM) }</ID>
+    <ID>MaxLineLength:SpatialElements.kt:CustomAccessibilityAction(strings.getString(R.string.element_enlarge)) { onHandle(shape.id, HandleKind.RESIZE) }</ID>
+    <ID>MaxLineLength:SpatialElements.kt:contentDescription = if (shape.name.isBlank()) kind else strings.getString(R.string.element_named_description, kind, shape.name)</ID>
     <ID>MaxLineLength:SpatialElements.kt:drawOval(displayColor, topLeft = topLeft, size = androidx.compose.ui.geometry.Size(width, height), style = style)</ID>
+    <ID>MaxLineLength:SpatialElements.kt:if</ID>
+    <ID>MaxLineLength:SpatialElements.kt:if (shape.kind == ShapeKind.REGION &amp;&amp; shape.id in selected) strings.getString(R.string.element_rename_region) else strings.getString(R.string.select)</ID>
+    <ID>MaxLineLength:SpatialElements.kt:modifier = Modifier.semantics { contentDescription = strings.getString(R.string.region_label_description, shape.name) }</ID>
+    <ID>MaxLineLength:SpatialElements.kt:stateDescription = if (arrow.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)</ID>
+    <ID>MaxLineLength:SpatialElements.kt:stateDescription = if (shape.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)</ID>
     <ID>NestedBlockDepth:BoardThumbnail.kt:internal fun drawBoardThumbnail</ID>
     <ID>NestedBlockDepth:ImageAssetStore.kt:ImageAssetStore$private fun staticMime: String</ID>
     <ID>NestedBlockDepth:PngValidation.kt:internal fun verifyPngPixels</ID>
