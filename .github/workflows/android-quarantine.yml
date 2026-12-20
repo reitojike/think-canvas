@@ -2,7 +2,7 @@ name: Android IME quarantine GMD
 
 on:
   schedule:
-    - cron: '17 3,15 * * *'
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:

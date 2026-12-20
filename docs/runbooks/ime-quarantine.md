@@ -58,6 +58,21 @@ production、test body、assertion、timeout、retry、採用済み診断は変�
 追加dispatch／rerun／新診断／原因調査の拡張は行いません。required laneへの復帰は原因解決や
 統計的安定性の主張ではなく、既存観測に基づく隔離範囲の明示判断です。
 
+## 再裁定（2026-12-20）
+
+2026-10-30の承認済み縮小以降のscheduled観測102件を集計し、隔離範囲と観測頻度を再裁定しました。
+集計結果はvalid 101件（green 93件／red 8件、run単位のred率7.9%）、infra-invalid 1件で、
+5 methodsすべてに期間内の失敗が確認されています。そのため隔離範囲は5件のまま維持し、
+一部または全部のrequired laneへの復帰は行いません。集計の明細と判断の記録は
+[#106](https://github.com/reitojike/think-canvas/issues/106)の2026-12-20の裁定記録コメントにあります。
+
+観測頻度は1日2回から1日1回（03:17 UTC）へ減らします。原因調査は終了しており、
+redが出ても追加調査は行わないため、観測の目的は失敗証拠の保持と将来の明示判断の材料に限られます。
+2026-12-20に[PR #257](https://github.com/reitojike/think-canvas/pull/257)でIME制御経路が整理されましたが、
+集計した102件はすべてその変更より前のheadで実行されたものです。PR #257のmerge後のheadで
+実行されたscheduled sampleは、変更前のsampleと分けて数えます。
+sample数による自動解除は引き続き行いません。
+
 ## 実行契約
 
 AndroidJUnitRunner 1.7.0 の compiled APK discovery と標準 annotation filtering が execution authority です。
@@ -90,8 +105,8 @@ required/server enforced check は別の概念であり、この変更は reposi
 
 ## Quarantine の観測と通知
 
-[android-quarantine.yml](../../.github/workflows/android-quarantine.yml)は毎日03:17 / 15:17 UTC
-（12:17 / 翌00:17 JST）に default branch 上で起動します。top-of-hourを避け、cancel-in-progress=falseとします。
+[android-quarantine.yml](../../.github/workflows/android-quarantine.yml)は毎日03:17 UTC
+（12:17 JST）に default branch 上で起動します。top-of-hourを避け、cancel-in-progress=falseとします。
 manual dispatch も default branch を指定します。runごとのartifactを21日間保存します。
 
 - **valid sample**: current-sourceのquarantine期待集合に一致するcomplete fresh XMLがあり、exact identity/counter/device契約が成立し、skipped=0。
