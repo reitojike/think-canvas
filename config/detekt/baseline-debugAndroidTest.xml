@@ -1,0 +1,210 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$node.isVisibleToUser &amp;&amp; !isCanvasNode &amp;&amp; (hasTapAction || label == "囲みの名前")</ID>
+    <ID>ComplexCondition:ImeViewportObservation.kt:ImeViewportSettlement$coherent &amp;&amp; latestCoherent &amp;&amp; previous != null &amp;&amp; settlesWith(previous, current)</ID>
+    <ID>ComplexCondition:InkGestureTest.kt:InkGestureTest$image.width &lt;= 0 || image.height &lt;= 0 || pixelX !in 0 until image.width || pixelY !in 0 until image.height || searchLeft &gt; searchRight || searchTop &gt; searchBottom</ID>
+    <ID>ComplexCondition:OffscreenIndicatorsTest.kt:OffscreenIndicatorsTest.Harness$imeHidden &amp;&amp; !bounds.isEmpty &amp;&amp; focus != null &amp;&amp; bounds == previousBounds &amp;&amp; focus == previousFocus &amp;&amp; referencePosition == previousPosition</ID>
+    <ID>ComplexCondition:ViewportHistoryInteractionTest.kt:ViewportHistoryInteractionTest.Harness$current.imeVisible == imeVisible &amp;&amp; (current.imeBottom &gt; 0) == imeVisible &amp;&amp; current.windowFocused &amp;&amp; drawingMatches &amp;&amp; current == previous</ID>
+    <ID>ComplexCondition:ViewportHistoryInteractionTest.kt:ViewportHistoryInteractionTest.Harness$imeHidden &amp;&amp; editor.draft.value == null &amp;&amp; !bounds.isEmpty &amp;&amp; focus != null &amp;&amp; drawingMatchesCamera(bounds, referencePosition) &amp;&amp; bounds == previousBounds &amp;&amp; focus == previousFocus &amp;&amp; referencePosition == previousPosition</ID>
+    <ID>CyclomaticComplexMethod:BoardListScreenTest.kt:BoardListScreenTest$@PrSmoke @androidx.test.filters.FlakyTest(bugId = 106) @Test fun renameReloadsTheListAfterActivityRecreation</ID>
+    <ID>CyclomaticComplexMethod:BoardThumbnailTest.kt:BoardThumbnailTest$@PrSmoke @Test fun fixedScreenThumbnailGeometryPreservesDpAcrossDensity</ID>
+    <ID>CyclomaticComplexMethod:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$@PrSmoke @Test fun paletteRegionNameEditorKeepsOutsidePriority</ID>
+    <ID>CyclomaticComplexMethod:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun nativeGesture: Long</ID>
+    <ID>CyclomaticComplexMethod:DismissalObservationTest.kt:DismissalObservationTest$@PrSmoke @Test fun simulatedFailureVerifiesDiagnosticPlumbingOnly</ID>
+    <ID>CyclomaticComplexMethod:ImageRenderingTest.kt:ImageRenderingTest$@PrSmoke @Test fun allEightExifOrientationsPreserveQuadrantsAndOrientedIntrinsicRatio</ID>
+    <ID>CyclomaticComplexMethod:ImeViewportObservation.kt:ImeViewportSettlement$fun accept: Boolean</ID>
+    <ID>CyclomaticComplexMethod:ImeViewportObservation.kt:ImeViewportSettlement$private fun settlesWith: Boolean</ID>
+    <ID>CyclomaticComplexMethod:InkGestureTest.kt:InkGestureTest$@PrSmoke @OptIn(ExperimentalTestApi::class) @Test fun secondFingerCancelsWetInkAndSingleFingerStillDraws</ID>
+    <ID>CyclomaticComplexMethod:LongPressGestureTest.kt:LongPressGestureTest$@PrSmoke @Test fun paletteImageResizeWithinSlopCommitsOnce</ID>
+    <ID>CyclomaticComplexMethod:NextPanTraceTest.kt:NextPanTraceTest$@Test fun failureKeepsOriginalAndAttachesSecondaryFailures</ID>
+    <ID>CyclomaticComplexMethod:TextEditorDismissalTest.kt:TextEditorDismissalTest$@Test fun outsideTwoFingerGestureKeepsDraft</ID>
+    <ID>CyclomaticComplexMethod:TextEditorDismissalTest.kt:TextEditorDismissalTest.Harness$fun gesture</ID>
+    <ID>EmptyElseBlock:ImageAssetStoreTest.kt:ImageAssetStoreTest.&lt;no name provided&gt;$if (++read &gt; 30) throw IOException("故障")</ID>
+    <ID>EmptyElseBlock:NextPanTraceTest.kt:NextPanTraceTest$if (mode == "record") throw secondary</ID>
+    <ID>HasPlatformType:EdgeAutoPanTest.kt:EdgeAutoPanTest.Harness$val instrumentation = InstrumentationRegistry.getInstrumentation()</ID>
+    <ID>InjectDispatcher:ShareImportInteractionTest.kt:ShareImportInteractionTest$IO</ID>
+    <ID>LargeClass:BoardListScreenTest.kt:BoardListScreenTest</ID>
+    <ID>LargeClass:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest</ID>
+    <ID>LargeClass:EdgeAutoPanTest.kt:EdgeAutoPanTest</ID>
+    <ID>LargeClass:LongPressGestureTest.kt:LongPressGestureTest</ID>
+    <ID>LargeClass:NeutralInteractionTest.kt:NeutralInteractionTest</ID>
+    <ID>LargeClass:TextEditorDismissalTest.kt:TextEditorDismissalTest</ID>
+    <ID>LongMethod:BoardImageDeliveryTest.kt:BoardImageDeliveryTest$@Test fun attachedAndFreeArrowEndpointsArePresentInRenderedBitmap</ID>
+    <ID>LongMethod:BoardListScreenTest.kt:BoardListScreenTest$@PrSmoke @Test fun pendingBoardSaveSurvivesRecreationAndBlocksLeaving</ID>
+    <ID>LongMethod:BoardListScreenTest.kt:BoardListScreenTest$@PrSmoke @androidx.test.filters.FlakyTest(bugId = 106) @Test fun renameReloadsTheListAfterActivityRecreation</ID>
+    <ID>LongMethod:BoardListScreenTest.kt:BoardListScreenTest$@Test fun listShareOffersPreviewAndCopyWithoutChangingSavedContent</ID>
+    <ID>LongMethod:BoardThumbnailTest.kt:BoardThumbnailTest$@PrSmoke @Test fun fixedScreenThumbnailGeometryPreservesDpAcrossDensity</ID>
+    <ID>LongMethod:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$@PrSmoke @Test fun launcherRefreshPreservesStrictPlatformFailures</ID>
+    <ID>LongMethod:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$@PrSmoke @Test fun paletteRegionNameEditorKeepsOutsidePriority</ID>
+    <ID>LongMethod:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$@PrSmoke @Test fun regionNameTransitionRemovesFormerSelectionSharePointUntilReselected</ID>
+    <ID>LongMethod:EdgeAutoPanTest.kt:EdgeAutoPanTest$@PrSmoke @Test fun stylusTakeoverCancelsMoveAndCommitsOnlyTheStroke</ID>
+    <ID>LongMethod:EdgeAutoPanTest.kt:EdgeAutoPanTest$@Test fun multiSelectionTranslatesTextShapeAndFreeArrowTogether</ID>
+    <ID>LongMethod:EdgeAutoPanTest.kt:EdgeAutoPanTest.Harness$fun stationaryDrag</ID>
+    <ID>LongMethod:ImageCanvasInteractionTest.kt:ImageCanvasInteractionTest$@PrSmoke @Test fun descriptionCancelDirtyBackEmptyCommitUndoAndRecreationKeepExpectedText</ID>
+    <ID>LongMethod:ImageImportInteractionTest.kt:ImageImportInteractionTest$@Test fun restoredImportWithDeletedDestinationRetiresCheckpointAndAllowsAnotherImport</ID>
+    <ID>LongMethod:ImageRenderingTest.kt:ImageRenderingTest$@PrSmoke @Test fun allEightExifOrientationsPreserveQuadrantsAndOrientedIntrinsicRatio</ID>
+    <ID>LongMethod:InkGestureTest.kt:InkGestureTest$@PrSmoke @OptIn(ExperimentalTestApi::class) @Test fun secondFingerCancelsWetInkAndSingleFingerStillDraws</ID>
+    <ID>LongMethod:LongPressGestureTest.kt:LongPressGestureTest$@PrSmoke @Test fun paletteImageResizeWithinSlopCommitsOnce</ID>
+    <ID>LongMethod:LongPressGestureTest.kt:LongPressGestureTest$private fun Harness.assertTextPrimaryActions</ID>
+    <ID>LongMethod:NeutralInteractionTest.kt:NeutralInteractionTest$@PrSmoke @Test fun pendingInputIsCanceledByConfirmationAndAcceptedImeBack</ID>
+    <ID>LongMethod:NeutralInteractionTest.kt:NeutralInteractionTest$@PrSmoke @androidx.test.filters.FlakyTest(bugId = 106) @Test fun lateWindowLossDuringInputFrameResumesTextRegionAndSearch</ID>
+    <ID>LongMethod:NextPanTraceTest.kt:NextPanTraceTest$@Test fun failureKeepsOriginalAndAttachesSecondaryFailures</ID>
+    <ID>LongMethod:SemanticNavigationTest.kt:SemanticNavigationTest$@PrSmoke @Test fun farRegionFitsAndSearchFindsSavedText</ID>
+    <ID>LongMethod:TextEditorDismissalTest.kt:TextEditorDismissalTest$@PrSmoke @Test fun pendingBlankSingleRejectsSemanticChromeBeforeRecomposition</ID>
+    <ID>LongMethod:TextEditorDismissalTest.kt:TextEditorDismissalTest.Harness$fun gesture</ID>
+    <ID>LongMethod:ViewportHistoryInteractionTest.kt:ViewportHistoryInteractionTest$@androidx.test.filters.FlakyTest(bugId = 106) @Test fun staleViewActionRejectsSaveEditorToolAndNextGestureUsesCurrentState</ID>
+    <ID>LongParameterList:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun assertControlBounds</ID>
+    <ID>LongParameterList:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun assertLauncherAppProcessBounds</ID>
+    <ID>LongParameterList:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun clickNode</ID>
+    <ID>LongParameterList:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun nativeGesture: Long</ID>
+    <ID>LongParameterList:EdgeAutoPanTest.kt:EdgeAutoPanTest.Harness.Gesture$fun event</ID>
+    <ID>LongParameterList:ImeViewportObservation.kt:internal fun observeImeViewport: ImeViewportObservation</ID>
+    <ID>LongParameterList:LongPressGestureTest.kt:LongPressGestureTest$private fun Harness.longPress</ID>
+    <ID>LongParameterList:LongPressGestureTest.kt:LongPressGestureTest.Harness</ID>
+    <ID>LongParameterList:NextPanTrace.kt:NextPanTrace.Frozen</ID>
+    <ID>LongParameterList:ShareImportInteractionTest.kt:ShareImportInteractionTest$private fun withBoards</ID>
+    <ID>LongParameterList:TextEditorDismissalTest.kt:TextEditorDismissalTest.Harness$fun gesture</ID>
+    <ID>MaxLineLength:BoardListScreenTest.kt:BoardListScreenTest$android.util.Log</ID>
+    <ID>MaxLineLength:BoardListScreenTest.kt:BoardListScreenTest$private</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$(origin[0] + root.width - safe.right).toFloat()</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$androidx.compose.ui.geometry</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$androidx.core.view.WindowInsetsCompat.Type.displayCutout()</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertEquals</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertEquals("next tap retains the settled canvas", cameraBeforeNextTap.canvas, currentNextCanvas.boundsInWindow)</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertEquals("normal native stylus UP commits exactly one model stroke", modelBefore + 1, board.snapshot().ink.sumOf { it.strokes.size })</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertEquals("outside input uses the app window", instrumentation.targetContext.packageName, root.packageName?.toString())</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertEquals("outside input uses the current region session", sessionId, editor.regionNameDraft.value?.sessionId)</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertTrue("blank proof is limited to this fixture", nextSnapshot.images.isEmpty() &amp;&amp; nextSnapshot.arrows.isEmpty())</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertTrue("neutral DOWNはlive canvas内", safeCanvas.contains(neutralDown.first.toInt(), neutralDown.second.toInt()))</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertTrue("normal input must be in live app-owned canvas: ($x,$y) / $safe", safe.contains(x.toInt(), y.toInt()))</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$assertTrue("normal input must not hit chrome: ($x,$y) / $chrome", chrome.none { it.contains(x.toInt(), y.toInt()) })</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$fun</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$if (toolType == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$instrumentation.runOnMainSync { sessions = ViewModelProvider(activity as MainActivity)[BoardSessionViewModel::class.java] }</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$nativeCanvas</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$nativeGesture(instrumentation, (0..6).map { (formerPen.first - it * 20f) to formerPen.second }, holdMillis = 180)</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$nextTapDuration &gt; 0L &amp;&amp; nextTapDuration &lt; currentNextCanvas.layoutInfo.viewConfiguration.longPressTimeoutMillis</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$record("label=$label parentHops=$parentHops description=$descriptionBounds control=$controlBounds$refreshRecord")</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$runBlocking { store.savedBoard(1L)?.snapshot?.shapes?.singleOrNull { it.id == "chrome-lifecycle-region" }?.name }</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$val</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$val configuration = composeRule.onNodeWithContentDescription("キャンバス").fetchSemanticsNode().layoutInfo.viewConfiguration</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$val coordinates = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f })</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$val insets = checkNotNull(decor.rootWindowInsets).getInsets(android.view.WindowInsets.Type.systemGestures())</ID>
+    <ID>MaxLineLength:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$val paletteRegionNode = composeRule.onNode(hasContentDescription("囲み") and hasClickAction()).fetchSemanticsNode()</ID>
+    <ID>MaxLineLength:DismissalObservation.kt:DismissalObservation$"original:end events=$sequence truncated=${sequence &gt; events.size} failure=${original?.javaClass?.simpleName}"</ID>
+    <ID>MaxLineLength:DismissalObservation.kt:DismissalObservation$predicates = predicates.toMutableList().also { it[index] = "queryThrew:${original.javaClass.simpleName}/noResult" }</ID>
+    <ID>MaxLineLength:EdgeAutoPanTest.kt:EdgeAutoPanTest$.</ID>
+    <ID>MaxLineLength:EdgeAutoPanTest.kt:EdgeAutoPanTest$PlatformTestStorageRegistry.getInstance().openOutputFile("edge-prototype-$name-$direction.png")</ID>
+    <ID>MaxLineLength:EdgeAutoPanTest.kt:EdgeAutoPanTest$gesture.event(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), listOf(edge, second))</ID>
+    <ID>MaxLineLength:EdgeAutoPanTest.kt:EdgeAutoPanTest$if (tool == "gap") SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 150L)</ID>
+    <ID>MaxLineLength:EdgeAutoPanTest.kt:EdgeAutoPanTest$scenario.onActivity { hidden = it.window.decorView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false }</ID>
+    <ID>MaxLineLength:EdgeAutoPanTest.kt:EdgeAutoPanTest.Harness$fun savedSnapshot</ID>
+    <ID>MaxLineLength:EdgeAutoPanTest.kt:EdgeAutoPanTest.Harness$gesture.event(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), initial)</ID>
+    <ID>MaxLineLength:FlingGestureTest.kt:FlingGestureTest$event(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), before, time, time + 10)</ID>
+    <ID>MaxLineLength:FlingGestureTest.kt:FlingGestureTest.Harness$assertEquals(initial, runBlocking { CanvasStore.get(instrumentation.targetContext).savedBoard(1L)!!.snapshot })</ID>
+    <ID>MaxLineLength:ImageAssetStoreTest.kt:ImageAssetStoreTest$assertTrue(runCatching { store.import(ByteArrayInputStream(png()), UUID.randomUUID().toString()) { true } }.isFailure)</ID>
+    <ID>MaxLineLength:ImageCanvasInteractionTest.kt:ImageCanvasInteractionTest$compose.waitUntil(10_000) { sessions.saveStateFor(1, board.snapshot()).value is com.thinkcanvas.BoardSaveState.Running }</ID>
+    <ID>MaxLineLength:ImageCanvasInteractionTest.kt:ImageCanvasInteractionTest$scenario</ID>
+    <ID>MaxLineLength:ImageCanvasInteractionTest.kt:ImageCanvasInteractionTest$val earlierDone = checkNotNull(compose.onNodeWithText("完了").fetchSemanticsNode().config[SemanticsActions.OnClick].action)</ID>
+    <ID>MaxLineLength:ImageCanvasInteractionTest.kt:ImageCanvasInteractionTest$val oldCancel = checkNotNull(compose.onNodeWithText("キャンセル").fetchSemanticsNode().config[SemanticsActions.OnClick].action)</ID>
+    <ID>MaxLineLength:ImageCanvasInteractionTest.kt:ImageCanvasInteractionTest$val oldDone = checkNotNull(compose.onNodeWithText("完了").fetchSemanticsNode().config[SemanticsActions.OnClick].action)</ID>
+    <ID>MaxLineLength:ImageCanvasInteractionTest.kt:ImageCanvasInteractionTest$val oldInput = checkNotNull(compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsActions.SetText].action)</ID>
+    <ID>MaxLineLength:ImageImportInteractionTest.kt:ImageImportInteractionTest$assertEquals(request.elementId, runBlocking { database.canvasDao().shareReceipt(request.requestId) }!!.elementId)</ID>
+    <ID>MaxLineLength:ImageImportInteractionTest.kt:ImageImportInteractionTest$runBlocking { store.withImageAssets(setOf(image.assetId)) { reader -&gt; reader.decode(image.assetId, 256).recycle() } }</ID>
+    <ID>MaxLineLength:ImageImportInteractionTest.kt:ImageImportInteractionTest$scenario.onActivity { assertSame(imports, ViewModelProvider(it)["image-intake-test", ImageImportViewModel::class.java]) }</ID>
+    <ID>MaxLineLength:ImageImportInteractionTest.kt:ImageImportInteractionTest$scenario.onActivity { idle = ViewModelProvider(it)[BoardListActionViewModel::class.java].state.value == BoardListActionState.Idle }</ID>
+    <ID>MaxLineLength:ImageImportInteractionTest.kt:ImageImportInteractionTest.Harness$ShareImportReceiptRow(accepted.requestId, 1, accepted.elementId)</ID>
+    <ID>MaxLineLength:ImageImportInteractionTest.kt:ImageImportInteractionTest.Harness$compose.waitUntil(10_000) { imports.state.phase == ImageImportPhase.ACCEPTED || imports.state.phase == ImageImportPhase.FAILED }</ID>
+    <ID>MaxLineLength:ImageImportInteractionTest.kt:ImageImportInteractionTest.Harness$fun</ID>
+    <ID>MaxLineLength:ImageRenderingTest.kt:ImageRenderingTest$((image.x + image.width * position.first - plan.imageBounds.left) * plan.pixelsPerWorldUnit).toInt()</ID>
+    <ID>MaxLineLength:ImageRenderingTest.kt:ImageRenderingTest$((image.y + image.height * position.second - plan.imageBounds.top) * plan.pixelsPerWorldUnit).toInt()</ID>
+    <ID>MaxLineLength:ImageRenderingTest.kt:ImageRenderingTest$@Test</ID>
+    <ID>MaxLineLength:ImageRenderingTest.kt:ImageRenderingTest$assertEquals(null, ExifInterface(ByteArrayInputStream(bytes)).getAttribute(ExifInterface.TAG_GPS_LATITUDE))</ID>
+    <ID>MaxLineLength:ImageRenderingTest.kt:ImageRenderingTest$assertTrue</ID>
+    <ID>MaxLineLength:ImageRenderingTest.kt:ImageRenderingTest$assertTrue(runCatching { store.import(ByteArrayInputStream(broken.toByteArray()), UUID.randomUUID().toString()) }.isFailure)</ID>
+    <ID>MaxLineLength:ImageRenderingTest.kt:ImageRenderingTest$val rendered = BoardImageRenderer.render(plan, ImageAssetReader { assetId, side -&gt; store.decode(assetId, side) })</ID>
+    <ID>MaxLineLength:ImageResourcesTest.kt:ImageResourcesTest$assertTrue(runCatching { store.withImageAssets(setOf(image.assetId)) { it.decode(image.assetId, 256).recycle() } }.isFailure)</ID>
+    <ID>MaxLineLength:ImageTestFixtures.kt:dao.replaceAll(1, emptyList(), emptyList(), emptyList(), images = listOf(ImageElementRow.fromModel(1, image)))</ID>
+    <ID>MaxLineLength:MultiSelectionTapTest.kt:MultiSelectionTapTest$listOf(stroke("pen", InkKind.PEN, 170f, 460f), stroke("marker", InkKind.MARKER, 30f, 550f))</ID>
+    <ID>MaxLineLength:MultiSelectionTapTest.kt:MultiSelectionTapTest$rule.mainClock.advanceTimeBy(canvas.fetchSemanticsNode().layoutInfo.viewConfiguration.doubleTapTimeoutMillis + 1)</ID>
+    <ID>MaxLineLength:MultiSelectionTapTest.kt:MultiSelectionTapTest$runBlocking { database.canvasDao().replaceAll(1, texts.map { TextElementRow.fromModel(1, it) }, emptyList(), emptyList()) }</ID>
+    <ID>MaxLineLength:MultiSelectionTapTest.kt:MultiSelectionTapTest$val</ID>
+    <ID>MaxLineLength:NeutralInteractionTest.kt:NeutralInteractionTest$try</ID>
+    <ID>MaxLineLength:OffscreenIndicatorsTest.kt:OffscreenIndicatorsTest.Harness$fun saved</ID>
+    <ID>MaxLineLength:SemanticNavigationTest.kt:SemanticNavigationTest$// Layer A: the platform tree must expose a fresh, editable search field with ACTION_SET_TEXT; no platform action is performed.</ID>
+    <ID>MaxLineLength:SemanticNavigationTest.kt:SemanticNavigationTest$TextElementRow.fromModel(1, TextElement(id = "far-body-b", text = "Second body", x = 2_100f, y = 1_100f))</ID>
+    <ID>MaxLineLength:SemanticNavigationTest.kt:SemanticNavigationTest$TextElementRow.fromModel(1, TextElement(id = "far-body-c", text = "Third body", x = 4_200f, y = 2_300f))</ID>
+    <ID>MaxLineLength:ShareImportInteractionTest.kt:ShareImportInteractionTest$assertEquals(checkNotNull(receipt), runBlocking { database.canvasDao().shareReceipt(checkNotNull(receipt).requestId) })</ID>
+    <ID>MaxLineLength:ShareImportInteractionTest.kt:ShareImportInteractionTest$composeRule.onAllNodesWithContentDescription("一つ目、", substring = true).fetchSemanticsNodes().isNotEmpty()</ID>
+    <ID>MaxLineLength:ShareImportInteractionTest.kt:ShareImportInteractionTest$idle = ViewModelProvider(it)[BoardListActionViewModel::class.java].state.value == BoardListActionState.Idle</ID>
+    <ID>MaxLineLength:ShareImportInteractionTest.kt:ShareImportInteractionTest$if</ID>
+    <ID>MaxLineLength:ShareImportInteractionTest.kt:ShareImportInteractionTest$scenario.onActivity { shown = it.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }</ID>
+    <ID>MaxLineLength:TextEditorDismissalTest.kt:TextEditorDismissalTest$@Test</ID>
+    <ID>MaxLineLength:TextEditorDismissalTest.kt:TextEditorDismissalTest$android.util.Log</ID>
+    <ID>MaxLineLength:TextEditorDismissalTest.kt:TextEditorDismissalTest$assertEquals(context.getString(R.string.unselected), originalNode.config.getOrNull(SemanticsProperties.StateDescription))</ID>
+    <ID>MaxLineLength:TextEditorDismissalTest.kt:TextEditorDismissalTest$scenario.onActivity { assertEquals("$action must invalidate the pending single", null, editor.draft.value) }</ID>
+    <ID>MaxLineLength:TextEditorDismissalTest.kt:TextEditorDismissalTest.Harness$val reference = composeRule.onNodeWithContentDescription(original.text).fetchSemanticsNode().positionInWindow</ID>
+    <ID>MaxLineLength:ViewportHistoryInteractionTest.kt:ViewportHistoryInteractionTest.Harness$fun saved</ID>
+    <ID>NestedBlockDepth:BoardImageDeliveryTest.kt:BoardImageDeliveryTest$@Test fun attachedAndFreeArrowEndpointsArePresentInRenderedBitmap</ID>
+    <ID>NestedBlockDepth:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun waitForActionable: AccessibilityNodeInfo</ID>
+    <ID>NoNameShadowing:BoardListScreenTest.kt:BoardListScreenTest${ return it }</ID>
+    <ID>NoNameShadowing:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest${ return bounds(it) }</ID>
+    <ID>NoNameShadowing:EdgeAutoPanTest.kt:EdgeAutoPanTest$snapshot</ID>
+    <ID>NoNameShadowing:TextEditorDismissalTest.kt:TextEditorDismissalTest${ System.identityHashCode(it) }</ID>
+    <ID>ReturnCount:BoardListScreenTest.kt:BoardListScreenTest$private fun find: AccessibilityNodeInfo?</ID>
+    <ID>ReturnCount:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$fun find: AccessibilityNodeInfo?</ID>
+    <ID>ReturnCount:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun findActionable: AccessibilityNodeInfo?</ID>
+    <ID>ReturnCount:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun findExact: AccessibilityNodeInfo?</ID>
+    <ID>ReturnCount:ImeViewportObservation.kt:ImeViewportSettlement$private fun settlesWith: Boolean</ID>
+    <ID>ReturnCount:SemanticNavigationTest.kt:SemanticNavigationTest$private fun findA11y: AccessibilityNodeInfo?</ID>
+    <ID>ReturnCount:SemanticNavigationTest.kt:SemanticNavigationTest$private fun findEditableA11y: AccessibilityNodeInfo?</ID>
+    <ID>ReturnCount:ShareImportInteractionTest.kt:ShareImportInteractionTest$fun find: AccessibilityNodeInfo?</ID>
+    <ID>ThrowingExceptionFromFinally:DismissalObservation.kt:DismissalObservation$throw it</ID>
+    <ID>ThrowingExceptionFromFinally:NextPanTrace.kt:NextPanTrace$throw it</ID>
+    <ID>ThrowingExceptionFromFinally:NextPanTrace.kt:NextPanTrace$throw recorded</ID>
+    <ID>ThrowingExceptionFromFinally:ShareImportInteractionTest.kt:ShareImportInteractionTest$throw cleanup</ID>
+    <ID>ThrowingExceptionFromFinally:TextEditorDismissalTest.kt:TextEditorDismissalTest.Harness$throw restore</ID>
+    <ID>ThrowsCount:DismissalObservationTest.kt:DismissalObservationTest$@PrSmoke @Test fun simulatedFailureVerifiesDiagnosticPlumbingOnly</ID>
+    <ID>ThrowsCount:NextPanTrace.kt:NextPanTrace$fun run</ID>
+    <ID>ThrowsCount:NextPanTraceTest.kt:NextPanTraceTest$@Test fun failureKeepsOriginalAndAttachesSecondaryFailures</ID>
+    <ID>ThrowsCount:NextPanTraceTest.kt:NextPanTraceTest$@Test fun successForwardsOnceRestoresOnlyOwnWrapperAndEmitsNothing</ID>
+    <ID>UnnecessaryNotNullOperator:DismissalObservation.kt:DismissalObservation$diagnosticFailure!!</ID>
+    <ID>UnnecessarySafeCall:NeutralInteractionTest.kt:NeutralInteractionTest$controller?.addOnControllableInsetsChangedListener(listener)</ID>
+    <ID>UnnecessarySafeCall:NeutralInteractionTest.kt:NeutralInteractionTest$second?.dismiss()</ID>
+    <ID>UnusedImport:BoardListScreenTest.kt:import androidx.compose.ui.test.waitUntilExactlyOneExists</ID>
+    <ID>UnusedImport:EdgeAutoPanTest.kt:import androidx.compose.ui.layout.boundsInWindow</ID>
+    <ID>UnusedImport:GuideDismissalTest.kt:import androidx.compose.ui.test.waitUntilExactlyOneExists</ID>
+    <ID>UnusedImport:ImageCanvasInteractionTest.kt:import androidx.compose.ui.layout.boundsInWindow</ID>
+    <ID>UnusedImport:ImageResourcesTest.kt:import com.thinkcanvas.data.ImageElementRow</ID>
+    <ID>UnusedImport:NeutralInteractionTest.kt:import androidx.compose.ui.layout.boundsInWindow</ID>
+    <ID>UnusedImport:OffscreenIndicatorsTest.kt:import androidx.compose.ui.test.SemanticsMatcher</ID>
+    <ID>UnusedImport:OffscreenIndicatorsTest.kt:import androidx.compose.ui.test.performClick</ID>
+    <ID>UnusedImport:ViewportHistoryInteractionTest.kt:import androidx.compose.ui.test.SemanticsMatcher</ID>
+    <ID>UnusedPrivateFunction:ConditionalChromeLifecycleTest.kt:ConditionalChromeLifecycleTest$private fun tap</ID>
+    <ID>UnusedPrivateFunction:SemanticNavigationTest.kt:SemanticNavigationTest$private fun clickA11y</ID>
+    <ID>UseCheckNotNull:TextEditorDismissalTest.kt:TextEditorDismissalTest.Harness$check(currentPosition(0) != null)</ID>
+    <ID>WildcardImport:DismissalObservationTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:EdgeAutoPanTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:FlingGestureTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageAssetStoreTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageCanvasInteractionTest.kt:import com.thinkcanvas.canvas.*</ID>
+    <ID>WildcardImport:ImageCanvasInteractionTest.kt:import com.thinkcanvas.data.*</ID>
+    <ID>WildcardImport:ImageCanvasInteractionTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageImportCheckpointTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageImportInteractionTest.kt:import com.thinkcanvas.data.*</ID>
+    <ID>WildcardImport:ImageImportInteractionTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageRenderingTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageResourcesTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:MultiSelectionTapTest.kt:import androidx.compose.ui.test.*</ID>
+    <ID>WildcardImport:MultiSelectionTapTest.kt:import com.thinkcanvas.data.*</ID>
+    <ID>WildcardImport:MultiSelectionTapTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:NextPanTraceTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:OffscreenIndicatorsTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ShareImportInteractionTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ViewportHistoryInteractionTest.kt:import org.junit.Assert.*</ID>
+  </CurrentIssues>
+</SmellBaseline>

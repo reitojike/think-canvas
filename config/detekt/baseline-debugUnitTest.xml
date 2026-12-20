@@ -1,0 +1,29 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>InjectDispatcher:BoardSessionViewModelTest.kt:BoardSessionViewModelTest$Unconfined</ID>
+    <ID>InjectDispatcher:EditorImeWindowTest.kt:EditorImeWindowTest.Request$Unconfined</ID>
+    <ID>LongParameterList:OffscreenIndicatorsTest.kt:OffscreenIndicatorsTest$private fun project</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$assertEquals(copied.id, (first.canvasDao().arrows(copy.id).single().toModel().from as ArrowEnd.Attached).targetId)</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$legacy.execSQL("CREATE TABLE arrow_elements (id TEXT NOT NULL, boardId INTEGER NOT NULL, fromTargetId TEXT, fromU REAL, fromV REAL, fromX REAL, fromY REAL, toTargetId TEXT, toU REAL, toV REAL, toX REAL, toY REAL, bend REAL NOT NULL, PRIMARY KEY(id))")</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$legacy.execSQL("CREATE TABLE boards (id INTEGER NOT NULL, name TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))")</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$legacy.execSQL("CREATE TABLE ink_strokes (id TEXT NOT NULL, boardId INTEGER NOT NULL, groupId TEXT NOT NULL, sequence INTEGER NOT NULL, kind TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER NOT NULL, inputType TEXT NOT NULL, inputs BLOB NOT NULL, PRIMARY KEY(id))")</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$legacy.execSQL("CREATE TABLE share_import_receipts (requestId TEXT NOT NULL, boardId INTEGER NOT NULL, elementId TEXT NOT NULL, PRIMARY KEY(requestId))")</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$legacy.execSQL("CREATE TABLE spatial_elements (id TEXT NOT NULL, boardId INTEGER NOT NULL, kind TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, width REAL NOT NULL, height REAL NOT NULL, color TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(id))")</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$legacy.execSQL("CREATE TABLE text_elements (id TEXT NOT NULL, boardId INTEGER NOT NULL, text TEXT NOT NULL, kind TEXT NOT NULL, color TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, PRIMARY KEY(id))")</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$legacy.execSQL("INSERT INTO arrow_elements VALUES ('arrow', 1, 'text', 0.5, 0.5, NULL, NULL, NULL, NULL, NULL, 80, 90, 0)")</ID>
+    <ID>MaxLineLength:CanvasDatabaseTest.kt:CanvasDatabaseTest$raw.execSQL("CREATE TRIGGER fail_image_receipt BEFORE INSERT ON share_import_receipts BEGIN SELECT RAISE(ABORT, 'forced'); END")</ID>
+    <ID>MaxLineLength:ShareDestinationLookupTest.kt:ShareDestinationLookupTest$if</ID>
+    <ID>MaxLineLength:SharePreviewAdmissionTest.kt:SharePreviewAdmissionTest$loadSharePreviewIfReady({ ready }, { entered.complete(Unit); boards.await() }, { 1L }) { _, _ -&gt; previews++ }</ID>
+    <ID>WildcardImport:BlankTapTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageDecodePolicyTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageElementTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageGeometryTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ImageProjectionTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ShareDestinationLookupTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ShareImportRequestTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:SharePreviewAdmissionTest.kt:import org.junit.Assert.*</ID>
+    <ID>WildcardImport:ShareSaveOperationTest.kt:import org.junit.Assert.*</ID>
+  </CurrentIssues>
+</SmellBaseline>
