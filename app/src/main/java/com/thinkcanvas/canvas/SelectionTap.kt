@@ -1,7 +1,15 @@
 package com.thinkcanvas.canvas
 
-internal fun selectionTapLabel(id: String, selectedIds: Set<String>, singleLabel: String = "選択"): String = when {
+import android.content.res.Resources
+import com.thinkcanvas.R
+
+internal fun selectionTapLabel(
+    strings: Resources,
+    id: String,
+    selectedIds: Set<String>,
+    singleLabel: String = strings.getString(R.string.select),
+): String = when {
     selectedIds.size <= 1 -> singleLabel
-    id in selectedIds -> "選択から外す"
-    else -> "選択に追加"
+    id in selectedIds -> strings.getString(R.string.canvas_remove_from_selection)
+    else -> strings.getString(R.string.canvas_add_to_selection)
 }

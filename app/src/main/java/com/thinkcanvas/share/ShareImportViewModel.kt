@@ -1,5 +1,6 @@
 package com.thinkcanvas.share
 
+import com.thinkcanvas.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,7 +24,7 @@ import java.util.UUID
 class ShareImportViewModel : ViewModel() {
     var state by mutableStateOf(ShareImportState())
         private set
-    var noticeMessage by mutableStateOf<String?>(null)
+    var noticeMessageRes by mutableStateOf<Int?>(null)
         private set
     var taskToken = UUID.randomUUID().toString()
         private set
@@ -56,20 +57,20 @@ class ShareImportViewModel : ViewModel() {
                         restoredUncertain = true)
                     else -> ShareImportState(ShareImportPhase.DEFERRED, request)
                 }
-                if (restored && validSaved == null) noticeMessage = "共有状態を復元できません。もう一度共有してください"
+                if (restored && validSaved == null) noticeMessageRes = R.string.share_restore_failed
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 // A missing/corrupt restored record must never replay the old launch Intent.
                 state = ShareImportState(ShareImportPhase.EMPTY)
-                noticeMessage = "共有状態を復元できません。もう一度共有してください"
+                noticeMessageRes = R.string.share_restore_failed
             }
         }
     }
 
     suspend fun awaitInitialized() { initialization?.join() }
 
-    fun consumeNotice() { noticeMessage = null }
+    fun consumeNotice() { noticeMessageRes = null }
 
     /** Wait for outstanding atomic IO before erasing a finishing task's private body. */
     fun finishTask(clearRecord: (ShareImportCheckpoint) -> Unit) {
@@ -133,7 +134,7 @@ class ShareImportViewModel : ViewModel() {
             val request = current.request.copy(destinationId = null)
             persist(current.copy(phase = ShareImportPhase.PICKER, request = request), request,
                 onFailure = { fail() })
-            noticeMessage = "ボードが見つかりません。取り込み先を選んでください"
+            noticeMessageRes = R.string.share_target_missing
         }
     }
 
@@ -183,7 +184,7 @@ class ShareImportViewModel : ViewModel() {
                     withContext(Dispatchers.IO) { checkNotNull(checkpoint).write(null) }
                     if (state.request?.requestId == requestId) {
                         state = ShareImportState(ShareImportPhase.EMPTY)
-                        noticeMessage = "テキストを取り込みました"
+                        noticeMessageRes = R.string.share_text_imported
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -211,7 +212,7 @@ class ShareImportViewModel : ViewModel() {
             } catch (_: Exception) {
                 state = before.copy(writing = false)
                 onFailure?.invoke()
-                noticeMessage = "共有内容を準備できません。もう一度お試しください"
+                noticeMessageRes = R.string.share_prepare_failed
             }
         }
     }

@@ -25,7 +25,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
@@ -56,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.thinkcanvas.theme.CanvasPalette
 
 private data class ShareDialogState(
     val requestId: Long,
@@ -90,9 +90,9 @@ class MainActivity : ComponentActivity() {
         if (intent.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         val text = incomingText(intent)
         val message = when {
-            text == null -> "この共有内容は取り込めません"
-            !shareImports.receive(text) -> "先の共有を完了してから、もう一度共有してください"
-            else -> "共有を受け取りました。現在の操作が終わると確認できます"
+            text == null -> getString(R.string.share_import_unsupported)
+            !shareImports.receive(text) -> getString(R.string.share_import_busy)
+            else -> getString(R.string.share_import_received)
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
@@ -166,11 +166,11 @@ class MainActivity : ComponentActivity() {
             Toast.LENGTH_SHORT).show()
 
         if (!restoringTask && initialShareAttempt && initialText == null)
-            notice("この共有内容は取り込めません")
+            notice(getString(R.string.share_import_unsupported))
 
         val shareResult = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()) {
-            notice("共有メニューを閉じました")
+            notice(getString(R.string.share_menu_closed))
         }
         val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             val requestId = photoImageRequestId
@@ -210,15 +210,15 @@ class MainActivity : ComponentActivity() {
                 } catch (error: IllegalArgumentException) {
                     if (shareDialog.value?.requestId == request)
                         shareDialog.value = ShareDialogState(request, title,
-                            message = error.message ?: "画像を作成できません")
+                            message = error.message ?: getString(R.string.share_image_create_failed))
                 } catch (_: OutOfMemoryError) {
                     if (shareDialog.value?.requestId == request)
                         shareDialog.value = ShareDialogState(request, title,
-                            message = "画像が大きすぎるため作成できません")
+                            message = getString(R.string.share_image_too_large))
                 } catch (error: Exception) {
                     if (shareDialog.value?.requestId == request)
                         shareDialog.value = ShareDialogState(request, title,
-                            message = error.message ?: "画像を作成できません")
+                            message = error.message ?: getString(R.string.share_image_create_failed))
                 }
             }
         }
@@ -234,27 +234,27 @@ class MainActivity : ComponentActivity() {
                         0 -> {
                             ImageDelivery.saveToPhotos(this@MainActivity, bytes)
                             dismissShare()
-                            notice("画像を保存しました")
+                            notice(getString(R.string.share_image_saved))
                         }
                         1 -> {
                             val uri = ImageDelivery.cacheUri(this@MainActivity, bytes)
                             ImageDelivery.copy(this@MainActivity, uri)
                             dismissShare()
-                            notice("画像をコピーしました")
+                            notice(getString(R.string.share_image_copied))
                         }
                         else -> {
                             val uri = ImageDelivery.cacheUri(this@MainActivity, bytes)
                             shareResult.launch(ImageDelivery.shareIntent(this@MainActivity, uri))
                             dismissShare()
-                            notice("共有メニューを開きました")
+                            notice(getString(R.string.share_menu_opened))
                         }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: OutOfMemoryError) {
-                    errorMessage.value = "画像を準備するメモリが不足しています"
+                    errorMessage.value = getString(R.string.share_image_out_of_memory)
                 } catch (error: Exception) {
-                    errorMessage.value = error.message ?: "画像を渡せません"
+                    errorMessage.value = error.message ?: getString(R.string.share_image_deliver_failed)
                 } finally {
                     shareBusy.value = false
                 }
@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    errorMessage.value = error.message ?: "操作を完了できません"
+                    errorMessage.value = error.message ?: getString(R.string.operation_failed)
                 } finally {
                     transientPending.value = false
                 }
@@ -328,7 +328,7 @@ class MainActivity : ComponentActivity() {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    errorMessage.value = error.message ?: "一覧を読み込めません"
+                    errorMessage.value = error.message ?: getString(R.string.board_list_load_failed)
                 } finally {
                     transientPending.value = false
                 }
@@ -420,8 +420,8 @@ class MainActivity : ComponentActivity() {
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { imageImports.fail(request.requestId) }
             }
-            LaunchedEffect(shareImports.noticeMessage) {
-                shareImports.noticeMessage?.let { notice(it); shareImports.consumeNotice() }
+            LaunchedEffect(shareImports.noticeMessageRes) {
+                shareImports.noticeMessageRes?.let { notice(getString(it)); shareImports.consumeNotice() }
             }
             LaunchedEffect(importState.phase, importState.request?.requestId,
                 importState.request?.destinationId, importState.writing, imageState.phase, imageState.hidden, page.value,
@@ -521,7 +521,7 @@ class MainActivity : ComponentActivity() {
                                 lifecycle.withStateAtLeast(Lifecycle.State.STARTED) {
                                     if (boardListActions.state.value == current) {
                                         boardListActions.failContinuation(current,
-                                            error.message ?: "一覧を読み込めません")
+                                            error.message ?: getString(R.string.board_list_load_failed))
                                     }
                                 }
                                 return@LaunchedEffect
@@ -544,10 +544,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             MaterialTheme(colorScheme = lightColorScheme(
-                primary = Color(0xFF23211E),
-                secondary = Color(0xFFC54B32),
-                background = Color(0xFFFCFCFB),
-                surface = Color(0xFFFCFCFB),
+                primary = CanvasPalette.Ink,
+                secondary = CanvasPalette.Vermilion,
+                background = CanvasPalette.Paper,
+                surface = CanvasPalette.Paper,
             )) {
                 val shareTypography = ExportTypography.from(LocalDensity.current,
                     LocalTextStyle.current)
@@ -593,7 +593,7 @@ class MainActivity : ComponentActivity() {
                     )
                     is Page.Board -> key(current.id) {
                         CanvasScreen(current.state,
-                            boardName = current.name.ifBlank { "無題のボード" },
+                            boardName = current.name.ifBlank { stringResource(R.string.board_name) },
                             editorSession = boardSessions.textEditorFor(current.id, current.state.snapshot()),
                             viewportHistory = boardSessions.viewportHistoryFor(current.id, current.state.snapshot()),
                             imageResources = imageResources,
@@ -641,16 +641,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (imageState.phase == com.thinkcanvas.image.ImageImportPhase.FAILED && !imageState.hidden) {
-                    AlertDialog(onDismissRequest = { imageImports.hideFailure() }, title = { Text("画像を取り込めません") },
-                        text = { Text(imageState.message) },
+                    AlertDialog(onDismissRequest = { imageImports.hideFailure() }, title = { Text(stringResource(R.string.image_import_failed_title)) },
+                        text = { Text(stringResource(imageState.messageRes)) },
                         confirmButton = { TextButton(onClick = {
                             val shown = page.value as? Page.Board
                             val request = imageImports.state.request
                             val savingFailed = shown != null && shown.id == request?.boardId &&
                                 boardSessions.saveStateFor(shown.id, shown.state.snapshot()).value is BoardSaveState.Failed
                             if (savingFailed || baseImportReady(ignoreImage = true)) imageImports.retry(boardSessions)
-                        }) { Text(if (imageState.request?.accepted == null) "閉じて選び直す" else "再試行") } },
-                        dismissButton = { TextButton(onClick = { imageImports.hideFailure() }) { Text("閉じる") } })
+                        }) { Text(stringResource(if (imageState.request?.accepted == null) R.string.image_import_pick_again else R.string.retry)) } },
+                        dismissButton = { TextButton(onClick = { imageImports.hideFailure() }) { Text(stringResource(R.string.dialog_close)) } })
                 }
                 if (!guide.state.visible && errorMessage.value == null && shareDialog.value == null && !imageState.blocksCanvas) {
                     ShareImportDialog(importState, importBoards.value,
@@ -693,13 +693,13 @@ class MainActivity : ComponentActivity() {
                         else guide.acknowledgeFailure()
                     }
                     AlertDialog(onDismissRequest = { dismissFailure() },
-                        title = { Text("操作を完了できません") },
+                        title = { Text(stringResource(R.string.operation_failed)) },
                         text = { Text(message) },
                         confirmButton = { TextButton(onClick = { dismissFailure() }) {
-                            Text(if (startupLoadFailed.value) "一覧へ" else "閉じる")
+                            Text(stringResource(if (startupLoadFailed.value) R.string.failure_to_list else R.string.dialog_close))
                         } },
                         dismissButton = if (startupLoadFailed.value) ({
-                            TextButton(onClick = { retryStartupLoad() }) { Text("再試行") }
+                            TextButton(onClick = { retryStartupLoad() }) { Text(stringResource(R.string.retry)) }
                         }) else null,
                     )
                 }

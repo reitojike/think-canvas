@@ -21,12 +21,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.thinkcanvas.R
 
-private enum class AttachmentAnchor(val u: Float, val v: Float, val label: String) {
-    LEFT(0f, .5f, "左側"),
-    RIGHT(1f, .5f, "右側"),
-    TOP(.5f, 0f, "上側"),
-    BOTTOM(.5f, 1f, "下側"),
+private enum class AttachmentAnchor(val u: Float, val v: Float, @StringRes val labelRes: Int) {
+    LEFT(0f, .5f, R.string.arrow_anchor_left),
+    RIGHT(1f, .5f, R.string.arrow_anchor_right),
+    TOP(.5f, 0f, R.string.arrow_anchor_top),
+    BOTTOM(.5f, 1f, R.string.arrow_anchor_bottom),
 }
 
 @Composable
@@ -38,17 +42,19 @@ fun ArrowAttachmentDialog(
     onDismiss: () -> Unit,
     onAttach: (ArrowEnd.Attached) -> Boolean,
 ) {
+    val strings = LocalResources.current
     val targets = snapshot.texts.filter { projection.visible(it.id) }.mapIndexed { index, text ->
-        text.id to "文字 ${index + 1}: ${text.text.lineSequence().first().take(24)}"
+        text.id to strings.getString(R.string.arrow_target_text, (index + 1).toString(), text.text.lineSequence().first().take(24))
     } + snapshot.shapes.filter { projection.visible(it.id) }.mapIndexed { index, shape ->
         val kind = when (shape.kind) {
-            ShapeKind.RECTANGLE -> "四角"
-            ShapeKind.ELLIPSE -> "丸"
-            ShapeKind.REGION -> "囲み"
+            ShapeKind.RECTANGLE -> strings.getString(R.string.shape_kind_rectangle)
+            ShapeKind.ELLIPSE -> strings.getString(R.string.shape_kind_ellipse)
+            ShapeKind.REGION -> strings.getString(R.string.shape_kind_region)
         }
         shape.id to "$kind ${index + 1}${shape.name.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""}"
     } + snapshot.images.filter { projection.visible(it.id) }.mapIndexed { index, image ->
-        image.id to "画像 ${index + 1}: ${image.altText.ifBlank { "画像" }.take(24)}"
+        image.id to strings.getString(R.string.arrow_target_image, (index + 1).toString(),
+            image.altText.ifBlank { strings.getString(R.string.image_description_fallback) }.take(24))
     }
     val current = (if (endKind == HandleKind.FROM) arrow.from else arrow.to) as? ArrowEnd.Attached
     var selectedTarget by remember(arrow.id, endKind, targets) {
@@ -63,11 +69,11 @@ fun ArrowAttachmentDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (endKind == HandleKind.FROM) "矢印の始点を接続" else "矢印の終点を接続") },
+        title = { Text(stringResource(if (endKind == HandleKind.FROM) R.string.arrow_attach_start_title else R.string.arrow_attach_end_title)) },
         text = {
             Column {
-                Text("接続先")
-                if (targets.isEmpty()) Text("接続できる要素がありません")
+                Text(stringResource(R.string.arrow_attach_target))
+                if (targets.isEmpty()) Text(stringResource(R.string.arrow_attach_no_targets))
                 Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                     targets.forEach { (id, label) ->
                         Row(Modifier.fillMaxWidth().clickable { selectedTarget = id }.padding(vertical = 4.dp),
@@ -77,12 +83,12 @@ fun ArrowAttachmentDialog(
                         }
                     }
                 }
-                Text("接続する側", modifier = Modifier.padding(top = 12.dp))
+                Text(stringResource(R.string.arrow_attach_anchor), modifier = Modifier.padding(top = 12.dp))
                 AttachmentAnchor.entries.forEach { anchor ->
                     Row(Modifier.fillMaxWidth().clickable { selectedAnchor = anchor }.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = selectedAnchor == anchor, onClick = null)
-                        Text(anchor.label)
+                        Text(stringResource(anchor.labelRes))
                     }
                 }
             }
@@ -91,8 +97,8 @@ fun ArrowAttachmentDialog(
             TextButton(onClick = {
                 val id = selectedTarget ?: return@TextButton
                 if (onAttach(ArrowEnd.Attached(id, selectedAnchor.u, selectedAnchor.v))) onDismiss()
-            }, enabled = selectedTarget != null) { Text("接続") }
+            }, enabled = selectedTarget != null) { Text(stringResource(R.string.arrow_attach_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
     )
 }

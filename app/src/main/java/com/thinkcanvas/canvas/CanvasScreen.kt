@@ -1,6 +1,5 @@
 package com.thinkcanvas.canvas
 
-import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.WindowInsetsController
@@ -94,6 +93,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -146,13 +146,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.thinkcanvas.BoardSaveState
 import com.thinkcanvas.BoardSaveAcknowledgement
+import com.thinkcanvas.theme.CanvasPalette
 
-private val paper = Color(0xFFFCFCFB)
-private val ink = Color(0xFF23211E)
-private val vermilion = Color(0xFFC54B32)
-private val muted = Color(0xFF8D8882)
-private val outline = Color(0xFFE8E6E2)
-private val toolbar = Color(0xFFF3F2EF)
+private val paper = CanvasPalette.Paper
+private val ink = CanvasPalette.Ink
+private val vermilion = CanvasPalette.Vermilion
+private val muted = CanvasPalette.Muted
+private val outline = CanvasPalette.Outline
+private val toolbar = CanvasPalette.Toolbar
 private val textEditorWidth = 166.dp
 private val textEditorMaxHeight = 150.dp
 private val editorToolbarHeight = 54.dp
@@ -272,6 +273,7 @@ fun CanvasScreen(
     val searchFocusRequester = remember { FocusRequester() }
     val viewConfiguration = LocalViewConfiguration.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val touchSlop = viewConfiguration.touchSlop
     val longPressMillis = viewConfiguration.longPressTimeoutMillis
     val doubleTapTimeoutMillis = viewConfiguration.doubleTapTimeoutMillis
@@ -440,24 +442,24 @@ fun CanvasScreen(
         buildMap {
             snapshot.texts.forEach { put(it.id, it.text.take(32)) }
             snapshot.shapes.forEach { put(it.id, when (it.kind) {
-                ShapeKind.REGION -> it.name.ifBlank { "囲み" }.take(32)
-                ShapeKind.RECTANGLE -> "四角形"
-                ShapeKind.ELLIPSE -> "楕円"
+                ShapeKind.REGION -> it.name.ifBlank { resources.getString(R.string.canvas_target_region) }.take(32)
+                ShapeKind.RECTANGLE -> resources.getString(R.string.canvas_target_rectangle)
+                ShapeKind.ELLIPSE -> resources.getString(R.string.canvas_target_ellipse)
             }) }
-            snapshot.ink.forEach { put(it.id, "描画") }
-            snapshot.arrows.forEach { put(it.id, "矢印") }
-            snapshot.images.forEach { put(it.id, it.altText.ifBlank { "画像" }.take(32)) }
+            snapshot.ink.forEach { put(it.id, resources.getString(R.string.canvas_target_ink)) }
+            snapshot.arrows.forEach { put(it.id, resources.getString(R.string.canvas_target_arrow)) }
+            snapshot.images.forEach { put(it.id, it.altText.ifBlank { resources.getString(R.string.canvas_target_image) }.take(32)) }
         }
     }
     fun targetName(id: String): String = indicatorNames[id].orEmpty()
 
     val indicatorTargets = if (indicatorsAllowed()) buildList {
         currentMatch?.let { match -> add(IndicatorTarget(IndicatorKind.SEARCH, setOf(match.id),
-            match.bounds, "現在の検索結果、${searchPosition + 1}件目、${targetName(match.id)}へ移動")) }
+            match.bounds, resources.getString(R.string.canvas_indicator_search, (searchPosition + 1).toString(), targetName(match.id)))) }
         renderedGeometry.union(selectedIds)?.let { bounds ->
             add(IndicatorTarget(IndicatorKind.SELECTION, selectedIds, bounds,
-                if (selectedIds.size == 1) "選択対象、${targetName(selectedIds.single())}へ移動"
-                else "選択対象、${selectedIds.size}個のまとまりへ移動"))
+                if (selectedIds.size == 1) resources.getString(R.string.canvas_indicator_selection_single, targetName(selectedIds.single()))
+                else resources.getString(R.string.canvas_indicator_selection_group, selectedIds.size.toString())))
         }
     } else emptyList()
     val indicatorGap = with(density) { 8.dp.toPx() }
@@ -485,8 +487,8 @@ fun CanvasScreen(
 
     fun hideEditorIme() {
         pendingInputRequests.toList().forEach { it.cancel() }
-        val controller = if (Build.VERSION.SDK_INT >= 30) inputView.windowInsetsController else null
-        if (Build.VERSION.SDK_INT >= 30 && controller != null) controller.hide(android.view.WindowInsets.Type.ime())
+        val controller = inputView.windowInsetsController
+        if (controller != null) controller.hide(android.view.WindowInsets.Type.ime())
         else keyboard?.hide()
     }
 
@@ -1080,7 +1082,7 @@ fun CanvasScreen(
         if (id !in selectedIds) return false
         selectedIds = selectedIds - id
         if (selectedId == id) selectedId = null
-        guidance = "${selectedIds.size}個を選択"
+        guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
         return true
     }
 
@@ -1099,7 +1101,7 @@ fun CanvasScreen(
             }
             TextPrimaryAction.ADD_TO_SELECTION -> {
                 selectedIds = selection + id
-                guidance = "${selectedIds.size}個を選択"
+                guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
             }
             TextPrimaryAction.REMOVE_FROM_SELECTION -> removeSelection(id)
         }
@@ -1118,7 +1120,7 @@ fun CanvasScreen(
         } else if (selectedIds.size > 1) {
             if (id in selectedIds) return removeSelection(id)
             selectedIds = selectedIds + id
-            guidance = "${selectedIds.size}個を選択"
+            guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
         } else if (id in selectedIds && region != null) {
             openRegionName(id, region.name)
         } else {
@@ -1203,32 +1205,28 @@ fun CanvasScreen(
             requester.requestFocus()
             // Read-only editors retain focus, but cannot create an editable input connection.
             if (exitBlocked()) return
-            val controller = if (Build.VERSION.SDK_INT >= 30) {
-                inputView.windowInsetsController ?: return
-            } else null
+            val controller = inputView.windowInsetsController ?: return
             val ready = awaitEditorImeWindow(
                 isCurrent = { isCurrent() && !exitBlocked() },
                 awaitWindowOwnership = {
                     snapshotFlow { windowInfo.isWindowFocused && inputView.hasWindowFocus() }.first { it }
                 },
                 awaitImeControl = {
-                    if (Build.VERSION.SDK_INT >= 30 && controller != null) {
-                        suspendCancellableCoroutine<Unit> { continuation ->
-                            val listener = object : WindowInsetsController.OnControllableInsetsChangedListener {
-                                override fun onControllableInsetsChanged(controller: WindowInsetsController, typeMask: Int) {
-                                    if (continuation.isActive && typeMask and android.view.WindowInsets.Type.ime() != 0) {
-                                        // Ownership is checked after the frame, independently of IME control.
-                                        // Do not mutate the platform listener list during its dispatch.
-                                        inputView.post { controller.removeOnControllableInsetsChangedListener(this) }
-                                        continuation.resume(Unit)
-                                    }
+                    suspendCancellableCoroutine<Unit> { continuation ->
+                        val listener = object : WindowInsetsController.OnControllableInsetsChangedListener {
+                            override fun onControllableInsetsChanged(controller: WindowInsetsController, typeMask: Int) {
+                                if (continuation.isActive && typeMask and android.view.WindowInsets.Type.ime() != 0) {
+                                    // Ownership is checked after the frame, independently of IME control.
+                                    // Do not mutate the platform listener list during its dispatch.
+                                    inputView.post { controller.removeOnControllableInsetsChangedListener(this) }
+                                    continuation.resume(Unit)
                                 }
                             }
-                            continuation.invokeOnCancellation {
-                                controller.removeOnControllableInsetsChangedListener(listener)
-                            }
-                            if (continuation.isActive) controller.addOnControllableInsetsChangedListener(listener)
                         }
+                        continuation.invokeOnCancellation {
+                            controller.removeOnControllableInsetsChangedListener(listener)
+                        }
+                        if (continuation.isActive) controller.addOnControllableInsetsChangedListener(listener)
                     }
                 },
                 awaitFrame = {
@@ -1245,10 +1243,7 @@ fun CanvasScreen(
                 },
                 hasWindowFocus = { inputView.hasWindowFocus() },
             )
-            if (ready) {
-                if (Build.VERSION.SDK_INT >= 30 && controller != null) controller.show(android.view.WindowInsets.Type.ime())
-                else keyboard?.show()
-            }
+            if (ready) controller.show(android.view.WindowInsets.Type.ime())
         } finally {
             pendingInputRequests.remove(requestJob)
         }
@@ -1326,15 +1321,15 @@ fun CanvasScreen(
         modifier = Modifier.fillMaxSize().background(paper).safeDrawingPadding()
             .onSizeChanged { canvasSize = it }.onPlaced { canvasLayout[0] = it }.clipToBounds()
             .semantics {
-                contentDescription = "キャンバス"
+                contentDescription = resources.getString(R.string.canvas_description)
                 customActions = listOf(
-                    CustomAccessibilityAction("中央から右に余白を作る") {
+                    CustomAccessibilityAction(resources.getString(R.string.canvas_action_gap_right)) {
                         if (saveBlocked() || canvasSize == IntSize.Zero) false else {
                             val (x, y) = viewport.screenToWorld(canvasSize.width / 2f, canvasSize.height / 2f)
                             board.insertGap(WorldPoint(x, y), true, 40f).also { if (it) saveSnapshot() }
                         }
                     },
-                    CustomAccessibilityAction("中央から下に余白を作る") {
+                    CustomAccessibilityAction(resources.getString(R.string.canvas_action_gap_down)) {
                         if (saveBlocked() || canvasSize == IntSize.Zero) false else {
                             val (x, y) = viewport.screenToWorld(canvasSize.width / 2f, canvasSize.height / 2f)
                             board.insertGap(WorldPoint(x, y), false, 40f).also { if (it) saveSnapshot() }
@@ -1617,12 +1612,12 @@ fun CanvasScreen(
                         mode = "longPressPending"
                         // 長押し成立は視覚表示と振動で知らせる。drag の admission は touchSlop だけが決める。
                         pickupHint = when {
-                            activeId == null -> "ドラッグして余白を作る"
+                            activeId == null -> resources.getString(R.string.canvas_pickup_gap)
                             activeId !in latestSelectedIds.value && latestSelectedIds.value.isNotEmpty() ->
-                                "ドラッグで移動、離すと選択に追加"
+                                resources.getString(R.string.canvas_pickup_add_to_selection)
                             activeId in latestSelectedIds.value && latestSelectedIds.value.size > 1 ->
-                                "ドラッグでまとめて移動、離すとメニュー"
-                            else -> "ドラッグで移動、離すとメニュー"
+                                resources.getString(R.string.canvas_pickup_group)
+                            else -> resources.getString(R.string.canvas_pickup_menu)
                         }
                         if (activeId != null) movePreview = (if (activeId in latestSelectedIds.value)
                             latestSelectedIds.value else setOf(activeId)) to WorldPoint(0f, 0f)
@@ -1753,7 +1748,7 @@ fun CanvasScreen(
                                         if (arrow != null) {
                                             selectedIds = setOf(arrow.id); selectedId = null
                                             guidance = if (arrow.from is ArrowEnd.Attached || arrow.to is ArrowEnd.Attached)
-                                                "矢印を接続しました" else "矢印を作成しました"
+                                                resources.getString(R.string.canvas_arrow_connected) else resources.getString(R.string.canvas_arrow_created)
                                         }
                                         arrow != null
                                     } else false
@@ -1773,7 +1768,7 @@ fun CanvasScreen(
                                     DetailedRenderFacts.ARROW_ENDPOINT_OFFSET_DP * density.density /
                                         latestViewport.value.scale)
                                 selectedId = selectedIds.singleOrNull()?.takeIf { id -> board.elements.any { it.id == id } }
-                                guidance = "${selectedIds.size}個を選択"
+                                guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                 finishToolInteraction(clearGuidance = false)
                             }
                             "move", "longPressPending" -> if (activeId != null) {
@@ -1806,14 +1801,14 @@ fun CanvasScreen(
                                             val (beforeRegion, afterRegion) = transition
                                             val id = afterRegion ?: beforeRegion
                                             val label = board.shapes.firstOrNull { it.id == id }?.name
-                                                ?.takeIf { it.isNotBlank() } ?: "囲み"
-                                            guidance = if (afterRegion == null) "${label}から出ました" else "${label}に入りました"
+                                                ?.takeIf { it.isNotBlank() } ?: resources.getString(R.string.canvas_target_region)
+                                            guidance = if (afterRegion == null) resources.getString(R.string.canvas_region_left, label) else resources.getString(R.string.canvas_region_entered, label)
                                         }
                                         saveSnapshot()
                                     }
                                 } else if (activeId !in latestSelectedIds.value && latestSelectedIds.value.isNotEmpty()) {
                                     selectedIds = latestSelectedIds.value + activeId
-                                    guidance = "${selectedIds.size}個を選択"
+                                    guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                 } else menuTarget = activeId
                             } else guidance = null
                             "handle" -> if (activeId != null && handle != null) {
@@ -1829,7 +1824,7 @@ fun CanvasScreen(
                                 }
                                 if (changed) {
                                     if (handle == HandleKind.FROM || handle == HandleKind.TO) {
-                                        guidance = "端点を変更しました"
+                                        guidance = resources.getString(R.string.canvas_arrow_endpoint_changed)
                                         if (feedbackRelease) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                     }
                                     saveSnapshot()
@@ -1840,7 +1835,7 @@ fun CanvasScreen(
                                 val dy = (end.y - start.y) / latestViewport.value.scale
                                 val horizontal = kotlin.math.abs(dx) >= kotlin.math.abs(dy)
                                 if (board.insertGap(startWorld, horizontal, if (horizontal) dx else dy)) {
-                                    guidance = "余白を作りました"
+                                    guidance = resources.getString(R.string.canvas_gap_created)
                                     saveSnapshot()
                                 }
                             }
@@ -1955,7 +1950,7 @@ fun CanvasScreen(
                                 val (x, y) = latestViewport.value.screenToWorld(end.x, end.y)
                                 gapPreview = startWorld to WorldPoint(x, y)
                                 guidance = if (kotlin.math.abs(x - startWorld.x) >= kotlin.math.abs(y - startWorld.y))
-                                    "横に余白を作る" else "縦に余白を作る"
+                                    resources.getString(R.string.canvas_gap_horizontal) else resources.getString(R.string.canvas_gap_vertical)
                             }
                         }
                     }
@@ -1972,7 +1967,7 @@ fun CanvasScreen(
         if (board.elements.isEmpty() && board.shapes.isEmpty() && board.arrows.isEmpty() &&
             board.ink.isEmpty() && board.images.isEmpty() && draft == null) {
             Text(
-                stringResource(R.string.empty_hint), color = Color(0xFFB1ACA5), fontSize = 13.sp,
+                stringResource(R.string.empty_hint), color = CanvasPalette.Hint, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -2083,7 +2078,7 @@ fun CanvasScreen(
             onAdd = { id ->
                 if (saveBlocked() || id in selectedIds) false else {
                     selectedIds = selectedIds + id
-                    guidance = "${selectedIds.size}個を選択"
+                    guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                     true
                 }
             },
@@ -2201,18 +2196,18 @@ fun CanvasScreen(
                                 if (elementPrimaryActionAllowed()) {
                                     val primaryLabel = when (textPrimaryAction(element.id, selectedIds)) {
                                         TextPrimaryAction.EDIT -> editLabel
-                                        TextPrimaryAction.ADD_TO_SELECTION -> "選択に追加"
-                                        TextPrimaryAction.REMOVE_FROM_SELECTION -> "選択から外す"
+                                        TextPrimaryAction.ADD_TO_SELECTION -> resources.getString(R.string.canvas_add_to_selection)
+                                        TextPrimaryAction.REMOVE_FROM_SELECTION -> resources.getString(R.string.canvas_remove_from_selection)
                                     }
                                     onClick(label = primaryLabel) { activateText(element.id) }
                                 }
                                 customActions = listOf(
                                     if (element.id in selectedIds)
-                                        CustomAccessibilityAction("選択から外す") { removeSelection(element.id) }
-                                    else CustomAccessibilityAction("選択に追加") {
+                                        CustomAccessibilityAction(resources.getString(R.string.canvas_remove_from_selection)) { removeSelection(element.id) }
+                                    else CustomAccessibilityAction(resources.getString(R.string.canvas_add_to_selection)) {
                                         if (saveBlocked()) false else {
                                             selectedIds = selectedIds + element.id
-                                            guidance = "${selectedIds.size}個を選択"
+                                            guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                             true
                                         }
                                     },
@@ -2365,32 +2360,32 @@ fun CanvasScreen(
                         }),
                         modifier = Modifier.weight(1f).padding(start = 12.dp)
                             .focusRequester(searchFocusRequester)
-                            .semantics { contentDescription = "ボード内を探す" },
+                            .semantics { contentDescription = resources.getString(R.string.canvas_search_field) },
                         decorationBox = { inner ->
                             Box {
-                                if (searchQuery.isEmpty()) Text("ボード内を探す", color = muted, fontSize = 15.sp)
+                                if (searchQuery.isEmpty()) Text(stringResource(R.string.canvas_search_field), color = muted, fontSize = 15.sp)
                                 inner()
                             }
                         })
                     if (searchQuery.isNotBlank()) Text(
-                        if (searchMatches.isEmpty()) "0件" else "${searchPosition + 1} / ${searchMatches.size}",
+                        if (searchMatches.isEmpty()) stringResource(R.string.canvas_search_none) else "${searchPosition + 1} / ${searchMatches.size}",
                         color = muted, fontSize = 12.sp,
                         modifier = Modifier.semantics { contentDescription =
-                            if (searchMatches.isEmpty()) "0件" else "${searchPosition + 1}件目、全${searchMatches.size}件" })
+                            if (searchMatches.isEmpty()) resources.getString(R.string.canvas_search_none) else resources.getString(R.string.canvas_search_position, (searchPosition + 1).toString(), searchMatches.size.toString()) })
                     IconButton(onClick = { focusMatch(searchIndex(searchPosition, -1, searchMatches.size)) },
                         enabled = searchMatches.isNotEmpty(), modifier = Modifier.size(44.dp)
-                            .semantics { contentDescription = "前の検索結果" }) {
+                            .semantics { contentDescription = resources.getString(R.string.canvas_search_previous) }) {
                         Text("‹", color = ink, fontSize = 24.sp)
                     }
                     IconButton(onClick = { focusMatch(searchIndex(searchPosition, 1, searchMatches.size)) },
                         enabled = searchMatches.isNotEmpty(), modifier = Modifier.size(44.dp)
-                            .semantics { contentDescription = "次の検索結果" }) {
+                            .semantics { contentDescription = resources.getString(R.string.canvas_search_next) }) {
                         Text("›", color = ink, fontSize = 24.sp)
                     }
                     IconButton(onClick = {
                         cancelBlankTap()
                         searchOpen = false; searchQuery = ""; searchPosition = 0; hideEditorIme()
-                    }, modifier = Modifier.size(44.dp).semantics { contentDescription = "検索を閉じる" }) {
+                    }, modifier = Modifier.size(44.dp).semantics { contentDescription = resources.getString(R.string.canvas_search_close) }) {
                         Text("×", color = ink, fontSize = 22.sp)
                     }
                 }
@@ -2403,7 +2398,7 @@ fun CanvasScreen(
                         cancelBlankTap()
                         onOpenList()
                     }
-                    .semantics { contentDescription = "ボード一覧を開く" }
+                    .semantics { contentDescription = resources.getString(R.string.canvas_open_board_list) }
                     .onGloballyPositioned { chromeBounds["board"] = it.boundsInParent() },
                 contentAlignment = Alignment.Center,
             ) { Text("‹ $boardName", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
@@ -2417,7 +2412,7 @@ fun CanvasScreen(
             }, modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 8.dp)
                 .size(44.dp).background(Color.White, CircleShape).pillBorder(22f)
                 .onGloballyPositioned { chromeBounds["searchButton"] = it.boundsInParent() }
-                .semantics { contentDescription = "ボード内を検索" }) {
+                .semantics { contentDescription = resources.getString(R.string.canvas_search_open) }) {
                 Text("⌕", color = ink, fontSize = 25.sp)
             }
             }
@@ -2428,13 +2423,13 @@ fun CanvasScreen(
                     .padding(horizontal = 4.dp)
                     .onGloballyPositioned { chromeBounds["ink"] = it.boundsInParent() },
                     verticalAlignment = Alignment.CenterVertically) {
-                    EditorOption("ペン", inkTool == InkKind.PEN, false, !saveBlocked()) {
+                    EditorOption(stringResource(R.string.tool_pen), inkTool == InkKind.PEN, false, !saveBlocked()) {
                         if (!saveBlocked()) inkTool = InkKind.PEN
                     }
-                    EditorOption("マーカー", inkTool == InkKind.MARKER, true, !saveBlocked()) {
+                    EditorOption(stringResource(R.string.tool_marker), inkTool == InkKind.MARKER, true, !saveBlocked()) {
                         if (!saveBlocked()) inkTool = InkKind.MARKER
                     }
-                    EditorOption("やめる", false, false, true) { finishToolInteraction() }
+                    EditorOption(stringResource(R.string.cancel_short), false, false, true) { finishToolInteraction() }
                 }
             } else chromeBounds.remove("ink")
 
@@ -2457,9 +2452,9 @@ fun CanvasScreen(
                 ) { Text("↷", color = if (board.canRedo && !saveBlocked()) ink else muted.copy(alpha = 0.4f), fontSize = 25.sp) }
             }
             val zoomText = "${(viewport.scale * 100).roundToInt()}%  ${when (projection.tier) {
-                SemanticTier.NEAR -> "近"
-                SemanticTier.MID -> "中"
-                SemanticTier.FAR -> "遠"
+                SemanticTier.NEAR -> resources.getString(R.string.canvas_tier_near)
+                SemanticTier.MID -> resources.getString(R.string.canvas_tier_mid)
+                SemanticTier.FAR -> resources.getString(R.string.canvas_tier_far)
             }}"
             val paletteTop = with(density) {
                 ((chromeBounds.filterKeys { it in topChromeKeys }.values.maxOfOrNull { it.bottom } ?: 0f) +
@@ -2478,7 +2473,7 @@ fun CanvasScreen(
                             if (!saveBlocked()) {
                                 finishToolInteraction()
                                 tool = it
-                                guidance = "${it.label}を配置"
+                                guidance = resources.getString(R.string.canvas_tool_place, resources.getString(it.labelRes))
                             }
                         },
                         onAccessibleAction = { item ->
@@ -2521,7 +2516,7 @@ fun CanvasScreen(
                                             DetailedRenderFacts.ARROW_ENDPOINT_OFFSET_DP * density.density /
                                                 viewport.scale)
                                         selectedId = null
-                                        guidance = "${selectedIds.size}個を選択"
+                                        guidance = resources.getString(R.string.canvas_selected_count, selectedIds.size.toString())
                                         true
                                     }
                                     SpatialTool.NONE -> false
@@ -2571,11 +2566,11 @@ fun CanvasScreen(
                 }, onBounds = { chromeBounds["zoom"] = canvasBounds(it) })
             })
 
-            val message = if (inkTool != null) "1本指で描く ・ 2本指で移動" else pickupHint ?: guidance ?: when (tool) {
-                SpatialTool.NONE -> if (selectedIds.size > 1) "${selectedIds.size}個を選択" else null
-                SpatialTool.LASSO -> "指で囲んで選択"
-                SpatialTool.ARROW -> "ドラッグして矢印を作成"
-                else -> "タップまたはドラッグして${tool.label}を作成"
+            val message = if (inkTool != null) resources.getString(R.string.canvas_ink_hint) else pickupHint ?: guidance ?: when (tool) {
+                SpatialTool.NONE -> if (selectedIds.size > 1) resources.getString(R.string.canvas_selected_count, selectedIds.size.toString()) else null
+                SpatialTool.LASSO -> resources.getString(R.string.canvas_lasso_hint)
+                SpatialTool.ARROW -> resources.getString(R.string.canvas_arrow_hint)
+                else -> resources.getString(R.string.canvas_shape_hint, resources.getString(tool.labelRes))
             }
             if (message != null) {
                 Box(Modifier.align(Alignment.TopCenter).padding(top = 62.dp)
@@ -2600,7 +2595,7 @@ fun CanvasScreen(
                         onShareSelection(selectedIds.toSet())
                     }, enabled = enabled,
                         modifier = Modifier.height(48.dp).semantics {
-                            contentDescription = "選択範囲を画像で共有"
+                            contentDescription = resources.getString(R.string.canvas_share_selection)
                             if (!enabled) disabled()
                         }, shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -2608,7 +2603,7 @@ fun CanvasScreen(
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp,
                             pressedElevation = 0.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp)) {
-                        Text("選択範囲を画像で共有", fontSize = 13.sp)
+                        Text(stringResource(R.string.canvas_share_selection), fontSize = 13.sp)
                     }
                 }
             }
@@ -2650,7 +2645,7 @@ fun CanvasScreen(
                         }
                     } else if (board.images.any { it.id == id }) {
                         TextButton(enabled = !saveBlocked(), onClick = { openImageDescription(id) }) {
-                            Text("代替テキストを編集")
+                            Text(stringResource(R.string.canvas_edit_alt_text))
                         }
                     } else if (board.elements.any { it.id == id }) {
                         EditorOption(selectLabel, false, false, enabled = !exitBlocked()) {
@@ -2742,16 +2737,16 @@ fun CanvasScreen(
                     canvasSize.height / viewport.scale)
             }
             AlertDialog(onDismissRequest = { if (!saveBlocked()) imagePickerOpen = false },
-                title = { Text("画像を追加") },
-                text = { Text("端末から画像を一枚選びます。") },
+                title = { Text(stringResource(R.string.canvas_image_add_title)) },
+                text = { Text(stringResource(R.string.canvas_image_add_message)) },
                 confirmButton = { Column {
                     TextButton(onClick = { choose(com.thinkcanvas.image.ImagePickerSource.PHOTO) },
-                        enabled = !saveBlocked()) { Text("写真から") }
+                        enabled = !saveBlocked()) { Text(stringResource(R.string.canvas_image_add_photos)) }
                     TextButton(onClick = { choose(com.thinkcanvas.image.ImagePickerSource.FILE) },
-                        enabled = !saveBlocked()) { Text("ファイルから") }
+                        enabled = !saveBlocked()) { Text(stringResource(R.string.canvas_image_add_files)) }
                 } },
                 dismissButton = { TextButton(onClick = { if (!saveBlocked()) imagePickerOpen = false }) {
-                    Text("キャンセル") } })
+                    Text(stringResource(R.string.canvas_image_add_cancel)) } })
         }
         imageDraft?.let { editing ->
             val sameEditor = { editorSession.imageDescriptionDraft.value?.sessionId == editing.sessionId &&
@@ -2861,16 +2856,18 @@ private fun CanvasViewHistoryControl(
     onForward: () -> Unit,
     onBounds: (LayoutCoordinates) -> Unit,
 ) {
+    val backLabel = stringResource(R.string.canvas_view_back)
+    val forwardLabel = stringResource(R.string.canvas_view_forward)
     Row(
         modifier = Modifier.background(Color.White, RoundedCornerShape(24.dp)).pillBorder(24f)
             .onGloballyPositioned { onBounds(it) },
     ) {
         IconButton(onClick = onBack, enabled = canBack,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "前の視点へ戻る" }) {
+            modifier = Modifier.size(48.dp).semantics { contentDescription = backLabel }) {
             Text("←", color = if (canBack) ink else muted, fontSize = 23.sp)
         }
         IconButton(onClick = onForward, enabled = canForward,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "次の視点へ進む" }) {
+            modifier = Modifier.size(48.dp).semantics { contentDescription = forwardLabel }) {
             Text("→", color = if (canForward) ink else muted, fontSize = 23.sp)
         }
     }
@@ -2883,13 +2880,14 @@ private fun CanvasZoomControl(
     onClick: () -> Unit,
     onBounds: (LayoutCoordinates) -> Unit,
 ) {
+    val zoomDescription = stringResource(R.string.canvas_zoom_description, zoomText)
     Box(
         // Bounds, hit target and semantics cover the whole 48dp control; padding only insets the text.
         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .onGloballyPositioned { onBounds(it) }
             .background(Color.White, RoundedCornerShape(16.dp)).pillBorder(16f)
             .clickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = "倍率を切り替える、$zoomText" }
+            .semantics { contentDescription = zoomDescription }
             .padding(horizontal = 10.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) { Text(zoomText, color = muted, fontSize = 11.sp) }
@@ -2897,6 +2895,8 @@ private fun CanvasZoomControl(
 
 @Composable
 private fun EditorOption(label: String, active: Boolean, accent: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val selectedLabel = stringResource(R.string.selection_state_selected)
+    val unselectedLabel = stringResource(R.string.unselected)
     Box(
         modifier = Modifier.size(width = if (label.length > 2) 64.dp else 48.dp, height = 48.dp)
             .clip(RoundedCornerShape(8.dp))
@@ -2904,7 +2904,7 @@ private fun EditorOption(label: String, active: Boolean, accent: Boolean, enable
             .clickable(enabled = enabled, onClick = onClick)
             .semantics {
                 contentDescription = label
-                stateDescription = if (active) "選択中" else "未選択"
+                stateDescription = if (active) selectedLabel else unselectedLabel
                 if (!enabled) disabled()
             },
         contentAlignment = Alignment.Center,

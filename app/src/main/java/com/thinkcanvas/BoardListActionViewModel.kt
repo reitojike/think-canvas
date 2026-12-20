@@ -65,7 +65,7 @@ class BoardListActionViewModel(application: Application) : AndroidViewModel(appl
                 throw cancelled
             } catch (error: Exception) {
                 mutableState.value = BoardListActionState.Failed(
-                    action, error.message ?: "操作を完了できません")
+                    action, error.message ?: getApplication<Application>().getString(R.string.operation_failed))
             }
         }
         return true

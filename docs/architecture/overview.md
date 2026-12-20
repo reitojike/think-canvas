@@ -16,6 +16,9 @@ ThinkCanvas は単一の Android app module で構成します。製品の振る
   schema版を現在値として複製しません。
 - `app/src/main/java/com/thinkcanvas/image/`: 画像の取り込み、端末内素材、decode、checkpointと資源管理。
 - `app/src/main/java/com/thinkcanvas/share/`: Androidの共有要求の受理、確認、取り込みと保存の境界。
+- `app/src/main/java/com/thinkcanvas/theme/`: 色トークン（`CanvasPalette`）。Compose の描画と
+  `android.graphics` / Jetpack Ink の描画は、ここで定義した同じ ARGB 値を使います。画面の文言は
+  `app/src/main/res/values/strings.xml` に置きます。
 
 ## 詳細設計
 
