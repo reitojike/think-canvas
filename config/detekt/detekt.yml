@@ -4,7 +4,8 @@
 # Detekt 既定ルール（長すぎる関数 LongMethod、複雑な関数 CyclomaticComplexMethod、
 # 使われない private 宣言 UnusedPrivateMember など）をそのまま土台にします。
 # このファイルには既定から変える項目だけを書き、変える理由を併記します。
-# 既存コードの警告は config/detekt/baseline.xml で許容し、新規の警告だけを検出します。
+# 既存コードの警告は型解決付きタスク（detektMain / detektTest）用の
+# config/detekt/baseline-<variant>.xml で許容し、新規の警告だけを検出します。
 
 naming:
   FunctionNaming:

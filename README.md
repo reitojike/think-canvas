@@ -95,7 +95,7 @@ Android Studio が作成する `local.properties` は追跡しません。コマ
 
 ```powershell
 .\gradlew.bat :app:lintDebug
-.\gradlew.bat :app:detekt
+.\gradlew.bat :app:detektMain :app:detektTest
 .\gradlew.bat :app:testDebugUnitTest
 .\gradlew.bat :app:assembleDebug
 ```
@@ -103,9 +103,13 @@ Android Studio が作成する `local.properties` は追跡しません。コマ
 macOS / Linux では各 Gradle コマンドの先頭を `./gradlew` に置き換えます。ビルド成果物は
 `app/build/outputs/apk/debug/` に作成されます。
 
-Detekt の設定は [config/detekt/detekt.yml](config/detekt/detekt.yml) です。既存コードの警告は
-[config/detekt/baseline.xml](config/detekt/baseline.xml) で許容し、新しいコードや変えたコードの
-警告だけを検出します。
+Detekt の設定は [config/detekt/detekt.yml](config/detekt/detekt.yml) です。`UnusedImport` など
+型解決が必要なルールも働くよう、CI とローカルでは型解決付きの `:app:detektMain`（全 variant の
+本体コード）と `:app:detektTest`（単体テストと instrumentation test）を実行します。型解決なしの
+`:app:detekt` では、これらのルールは実行されません。既存コードの警告は variant ごとの
+`config/detekt/baseline-<variant>.xml` で許容し、新しいコードや変えたコードの警告だけを検出します。
+baseline は `:app:detektBaselineMain :app:detektBaselineTest` で再生成します。
+`config/detekt/baseline.xml` は型解決なしの `:app:detekt` 用です。
 
 ## Spec Kit
 

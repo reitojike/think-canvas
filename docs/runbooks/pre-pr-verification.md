@@ -8,7 +8,7 @@
 
    ```powershell
    .\gradlew.bat :app:lintDebug
-   .\gradlew.bat :app:detekt
+   .\gradlew.bat :app:detektMain :app:detektTest
    .\gradlew.bat :app:testDebugUnitTest
    .\gradlew.bat :app:assembleDebug
    pwsh -File scripts/check-public-boundary.ps1

@@ -1,0 +1,369 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:CanvasScreen.kt:!indicatorsAllowed() || board.snapshot() != snapshot || latestIndicatorLayouts.value.none { it.target.kind == target.kind &amp;&amp; it.target.ids == target.ids }</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:board.elements.isEmpty() &amp;&amp; board.shapes.isEmpty() &amp;&amp; board.arrows.isEmpty() &amp;&amp; board.ink.isEmpty() &amp;&amp; board.images.isEmpty() &amp;&amp; draft == null</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:editorSession.draft.value != null || saveFailed || (saving &amp;&amp; !requestedInk)</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:event.changes.size != 1 || active == null || (active.position - down.position).getDistance() &gt; touchSlop || active.uptimeMillis - down.uptimeMillis &gt;= longPressMillis || active.position.x !in 0f..size.width.toFloat() || active.position.y !in 0f..size.height.toFloat()</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:exitBlocked() || native == null || native.actionMasked == MotionEvent.ACTION_CANCEL || native.flags and MotionEvent.FLAG_CANCELED != 0</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:guidance == null &amp;&amp; pickupHint == null &amp;&amp; tool == SpatialTool.NONE &amp;&amp; inkTool == null &amp;&amp; selectedIds.size &lt;= 1</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:isTap &amp;&amp; !cancelled &amp;&amp; event.type == PointerEventType.Release &amp;&amp; active?.previousPressed == true &amp;&amp; editorSession.draft.value?.sessionId == activeDraft.sessionId</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:isTap &amp;&amp; normalUp &amp;&amp; event.type == PointerEventType.Release &amp;&amp; active?.previousPressed == true &amp;&amp; editorSession.regionNameDraft.value?.sessionId == region.sessionId</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:last == null || (last.x != x || last.y != y) &amp;&amp; elapsed &gt;= last.elapsedMillis</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:mode == "ink" || mode == "create" || mode == "lasso" || mode == "gap" || mode == "handle" &amp;&amp; handle != HandleKind.MOVE</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:mode == "move" || mode == "longPressPending" || mode == "handle" &amp;&amp; handle == HandleKind.MOVE</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:native?.actionMasked == MotionEvent.ACTION_UP &amp;&amp; native.flags and MotionEvent.FLAG_CANCELED == 0 &amp;&amp; release != null &amp;&amp; release.uptimeMillis - down.uptimeMillis &lt; longPressMillis &amp;&amp; (release.position - start).getDistance() &lt;= touchSlop &amp;&amp; release.position.x in 0f..size.width.toFloat() &amp;&amp; release.position.y in 0f..size.height.toFloat() &amp;&amp; !chromeContains(release.position) &amp;&amp; toolsExpanded &amp;&amp; !exitBlocked() &amp;&amp; editorSession.draft.value == null &amp;&amp; editorSession.regionNameDraft.value == null &amp;&amp; editorSession.imageDescriptionDraft.value == null &amp;&amp; !imagePickerOpen &amp;&amp; discardTarget == null &amp;&amp; menuTarget == null &amp;&amp; attachmentEditor == null &amp;&amp; !latestExternalBlock.value()</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:previousBlankTap.matchesSecondDown(down.uptimeMillis, down.position, doubleTapMinTimeMillis, doubleTapTimeoutMillis, doubleTapSlop) &amp;&amp; hitCanvas(down.position).let { it.first == null &amp;&amp; it.second == null } &amp;&amp; canvasSize != IntSize.Zero</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:saveBlocked() || draft != null || regionDraft != null || imageDraft != null || attachmentEditor != null || imagePickerOpen || pendingDraftAcknowledgement != null</ID>
+    <ID>ComplexCondition:CanvasScreen.kt:selectedIds.isNotEmpty() &amp;&amp; draft == null &amp;&amp; regionNameId == null &amp;&amp; imageDraft == null</ID>
+    <ID>ComplexCondition:EdgeAutoPan.kt:size.width &lt;= 0 || size.height &lt;= 0 || !density.isFinite() || density &lt;= 0f || !pointer.x.isFinite() || !pointer.y.isFinite()</ID>
+    <ID>ComplexCondition:ImageImportViewModel.kt:ImageImportViewModel$state.phase != ImageImportPhase.ACCEPTED || state.request?.requestId != requestId || acknowledgement != null || finishing</ID>
+    <ID>ComplexCondition:ImageImportViewModel.kt:ImageImportViewModel$state.phase != ImageImportPhase.PICKER || requestId != request.requestId || request.source != source || finishing</ID>
+    <ID>ComplexCondition:MainActivity.kt:MainActivity$!guide.state.visible &amp;&amp; errorMessage.value == null &amp;&amp; shareDialog.value == null &amp;&amp; !imageState.blocksCanvas</ID>
+    <ID>ComplexCondition:MainActivity.kt:MainActivity$!shareImports.state.blocksCanvas &amp;&amp; !imageImports.state.blocksCanvas &amp;&amp; boardSessions.saveStateFor(current.id, current.state.snapshot()).value == BoardSaveState.Idle &amp;&amp; !transientPending.value &amp;&amp; listActionState == BoardListActionState.Idle</ID>
+    <ID>ComplexCondition:MainActivity.kt:MainActivity$page.value !== candidate || !baseImportReady(ignoreImage = true) || imageImports.state.phase != com.thinkcanvas.image.ImageImportPhase.ACCEPTED || imageImports.state.request?.requestId != request.requestId</ID>
+    <ID>ComplexCondition:MainActivity.kt:MainActivity$shareImports.state.blocksCanvas || imageImports.state.blocksCanvas || transientPending.value || boardListActions.state.value != BoardListActionState.Idle</ID>
+    <ID>ComplexCondition:MainActivity.kt:MainActivity$shareImports.state.phase == ShareImportPhase.PICKER &amp;&amp; !shareImports.state.writing &amp;&amp; boardListActions.state.value == BoardListActionState.Idle &amp;&amp; !transientPending.value</ID>
+    <ID>ComplexCondition:MainActivity.kt:MainActivity$transientPending.value || guide.state.visible || errorMessage.value != null || shareDialog.value != null || shareBusy.value || boardListActions.state.value != BoardListActionState.Idle</ID>
+    <ID>ComplexCondition:OffscreenIndicators.kt:!density.isFinite() || density &lt;= 0f || !viewport.scale.isFinite() || viewport.scale &lt;= 0f || !viewport.panX.isFinite() || !viewport.panY.isFinite() || canvasSize.width &lt;= 0 || canvasSize.height &lt;= 0 || !safeBounds.finite()</ID>
+    <ID>ComplexCondition:OffscreenIndicators.kt:right &gt;= 0f &amp;&amp; left &lt;= canvasSize.width &amp;&amp; bottom &gt;= 0f &amp;&amp; top &lt;= canvasSize.height</ID>
+    <ID>ComplexCondition:OffscreenIndicators.kt:safeBounds.width &lt; radius * 2 || safeBounds.height &lt; radius * 2 || safeBounds.left &lt; 0f || safeBounds.top &lt; 0f || safeBounds.right &gt; canvasSize.width || safeBounds.bottom &gt; canvasSize.height</ID>
+    <ID>ComplexCondition:PanFling.kt:PanFlingController$origin == null || !speed.isFinite() || speed &lt; minimum || !context.allowed</ID>
+    <ID>ComplexCondition:PngValidation.kt:depth !in listOf(1, 2, 4, 8, 16) || header[10] != 0.toByte() || header[11] != 0.toByte() || header[12].toInt() !in 0..1</ID>
+    <ID>ComplexCondition:PngValidation.kt:length != 0L || !sawData || !inflater.finished() || produced != expected</ID>
+    <ID>ComplexCondition:RenderedGeometry.kt:!scale.isFinite() || scale &lt;= 0f || !pixelsPerDp.isFinite() || pixelsPerDp &lt;= 0f</ID>
+    <ID>ComplexCondition:ViewportHistory.kt:ViewportHistory$!initialized || width &lt;= 0f || height &lt;= 0f || !valid(viewportState.value)</ID>
+    <ID>ComplexCondition:ViewportHistory.kt:ViewportHistory$!width.isFinite() || width &lt;= 0f || !height.isFinite() || height &lt;= 0f || !density.isFinite() || density &lt;= 0f</ID>
+    <ID>ComplexCondition:ViewportHistory.kt:ViewportHistory$initialized || width &lt;= 0f || height &lt;= 0f || !valid(viewport)</ID>
+    <ID>CyclomaticComplexMethod:ArrowAttachmentDialog.kt:@Composable fun ArrowAttachmentDialog</ID>
+    <ID>CyclomaticComplexMethod:BoardGeometry.kt:fun BoardSnapshot.fittedViewport: Viewport</ID>
+    <ID>CyclomaticComplexMethod:BoardListScreen.kt:@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class) @Composable fun BoardListScreen</ID>
+    <ID>CyclomaticComplexMethod:BoardThumbnail.kt:internal fun drawBoardThumbnail</ID>
+    <ID>CyclomaticComplexMethod:CanvasScreen.kt:@Composable fun CanvasScreen</ID>
+    <ID>CyclomaticComplexMethod:ImageAssetStore.kt:ImageAssetStore$private fun staticMime: String</ID>
+    <ID>CyclomaticComplexMethod:ImageElements.kt:@Composable fun ImageElements</ID>
+    <ID>CyclomaticComplexMethod:ImageImportViewModel.kt:ImageImportViewModel$@OptIn(ExperimentalCoroutinesApi::class) fun receive</ID>
+    <ID>CyclomaticComplexMethod:InkLayer.kt:@Composable fun InkLayer</ID>
+    <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
+    <ID>CyclomaticComplexMethod:OffscreenIndicators.kt:fun offscreenIndicatorLayouts: List&lt;IndicatorLayout&gt;</ID>
+    <ID>CyclomaticComplexMethod:PngValidation.kt:internal fun verifyPngPixels</ID>
+    <ID>CyclomaticComplexMethod:SemanticNavigation.kt:fun BoardSnapshot.semanticProjection: SemanticProjection</ID>
+    <ID>CyclomaticComplexMethod:ShareImportDialog.kt:@Composable fun ShareImportDialog</ID>
+    <ID>CyclomaticComplexMethod:ShareImportViewModel.kt:ShareImportViewModel$fun initialize</ID>
+    <ID>CyclomaticComplexMethod:SharePlan.kt:fun planShare: SharePlan</ID>
+    <ID>CyclomaticComplexMethod:SpatialElements.kt:@Composable fun SpatialElements</ID>
+    <ID>CyclomaticComplexMethod:SpatialGeometry.kt:fun BoardSnapshot.translatedSelection: BoardSnapshot</ID>
+    <ID>CyclomaticComplexMethod:SpatialGeometry.kt:fun BoardSnapshot.withGap: BoardSnapshot</ID>
+    <ID>CyclomaticComplexMethod:ViewportHistory.kt:ViewportHistory$fun record: Boolean</ID>
+    <ID>ExplicitItLambdaMultipleParameters:CanvasScreen.kt:{ index, it -&gt; it != sourceSnapshot.images[index] }</ID>
+    <ID>ExplicitItLambdaMultipleParameters:CanvasScreen.kt:{ index, it -&gt; it != sourceSnapshot.shapes[index] }</ID>
+    <ID>ExplicitItLambdaMultipleParameters:CanvasScreen.kt:{ index, it -&gt; it != sourceSnapshot.texts[index] }</ID>
+    <ID>InjectDispatcher:CanvasStore.kt:CanvasStore$IO</ID>
+    <ID>InjectDispatcher:ImageDelivery.kt:ImageDelivery$Default</ID>
+    <ID>InjectDispatcher:ImageDelivery.kt:ImageDelivery$IO</ID>
+    <ID>InjectDispatcher:ImageResources.kt:ImageResources$IO</ID>
+    <ID>InjectDispatcher:MainActivity.kt:MainActivity$Default</ID>
+    <ID>InjectDispatcher:ShareImportViewModel.kt:ShareImportViewModel$IO</ID>
+    <ID>LargeClass:MainActivity.kt:MainActivity : ComponentActivity</ID>
+    <ID>LongMethod:BoardListScreen.kt:@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class) @Composable fun BoardListScreen</ID>
+    <ID>LongMethod:BoardSessionViewModel.kt:BoardSessionViewModel$private fun startSave</ID>
+    <ID>LongMethod:BoardThumbnail.kt:internal fun drawBoardThumbnail</ID>
+    <ID>LongMethod:CanvasScreen.kt:@Composable fun CanvasScreen</ID>
+    <ID>LongMethod:ImageElements.kt:@Composable fun ImageElements</ID>
+    <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
+    <ID>LongMethod:OffscreenIndicators.kt:fun offscreenIndicatorLayouts: List&lt;IndicatorLayout&gt;</ID>
+    <ID>LongMethod:PngValidation.kt:internal fun verifyPngPixels</ID>
+    <ID>LongMethod:SemanticNavigation.kt:fun BoardSnapshot.semanticProjection: SemanticProjection</ID>
+    <ID>LongMethod:SharePlan.kt:fun planShare: SharePlan</ID>
+    <ID>LongMethod:SpatialElements.kt:@Composable fun SpatialElements</ID>
+    <ID>LongParameterList:ArrowAttachmentDialog.kt:@Composable fun ArrowAttachmentDialog</ID>
+    <ID>LongParameterList:BoardGeometry.kt:fun BoardSnapshot.fittedViewport: Viewport</ID>
+    <ID>LongParameterList:BoardListScreen.kt:@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class) @Composable fun BoardListScreen</ID>
+    <ID>LongParameterList:BoardState.kt:BoardState$fun addShape: ShapeElement</ID>
+    <ID>LongParameterList:BoardThumbnail.kt:internal fun drawBoardThumbnail</ID>
+    <ID>LongParameterList:CanvasControls.kt:@Composable fun SpatialToolPalette</ID>
+    <ID>LongParameterList:CanvasControls.kt:@Composable private fun ToolButton</ID>
+    <ID>LongParameterList:CanvasDatabase.kt:CanvasDao$@Transaction suspend fun replaceAll</ID>
+    <ID>LongParameterList:CanvasDatabase.kt:CanvasDao$@Transaction suspend fun replaceAllForShare</ID>
+    <ID>LongParameterList:CanvasScreen.kt:@Composable fun CanvasScreen</ID>
+    <ID>LongParameterList:ContentHistoryFocus.kt:fun affectedHistoryDisplayIds: Set&lt;String&gt;</ID>
+    <ID>LongParameterList:ImageDescriptionDialog.kt:@Composable internal fun ImageDescriptionDialog</ID>
+    <ID>LongParameterList:ImageElement.kt:ImageElement.Companion$fun placed: ImageElement</ID>
+    <ID>LongParameterList:ImageElements.kt:@Composable fun ImageElements</ID>
+    <ID>LongParameterList:InkLayer.kt:@Composable fun InkLayer</ID>
+    <ID>LongParameterList:OffscreenIndicators.kt:fun offscreenIndicatorLayouts: List&lt;IndicatorLayout&gt;</ID>
+    <ID>LongParameterList:PanFling.kt:PanFlingController</ID>
+    <ID>LongParameterList:SemanticNavigation.kt:fun BoardSnapshot.semanticProjection: SemanticProjection</ID>
+    <ID>LongParameterList:ShareImportDialog.kt:@Composable fun ShareImportDialog</ID>
+    <ID>LongParameterList:ShareSheet.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun ShareSheet</ID>
+    <ID>LongParameterList:SpatialElements.kt:@Composable fun SpatialElements</ID>
+    <ID>LoopWithTooManyJumpStatements:CanvasScreen.kt:while</ID>
+    <ID>LoopWithTooManyJumpStatements:OffscreenIndicators.kt:for</ID>
+    <ID>MagicNumber:ArrowAttachmentDialog.kt:AttachmentAnchor.BOTTOM$.5f</ID>
+    <ID>MagicNumber:ArrowAttachmentDialog.kt:AttachmentAnchor.LEFT$.5f</ID>
+    <ID>MagicNumber:ArrowAttachmentDialog.kt:AttachmentAnchor.RIGHT$.5f</ID>
+    <ID>MagicNumber:ArrowAttachmentDialog.kt:AttachmentAnchor.TOP$.5f</ID>
+    <ID>MagicNumber:BoardListScreen.kt:0xFFB1ACA5</ID>
+    <ID>MagicNumber:BoardListScreen.kt:0xFFEEECE8</ID>
+    <ID>MagicNumber:BoardState.kt:BoardState$80</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:.5f</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:0xFFF7F6F4</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:102</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:16</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:22</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:255</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:256</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:28f</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:3f</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:8</ID>
+    <ID>MagicNumber:BoardThumbnail.kt:8f</ID>
+    <ID>MagicNumber:CanvasControls.kt:0xFF23211E</ID>
+    <ID>MagicNumber:CanvasScreen.kt:.15f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:0xFFB1ACA5</ID>
+    <ID>MagicNumber:CanvasScreen.kt:10f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:12f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:14f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:16f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:1800</ID>
+    <ID>MagicNumber:CanvasScreen.kt:22f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:24f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:30</ID>
+    <ID>MagicNumber:CanvasScreen.kt:30f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:340</ID>
+    <ID>MagicNumber:CanvasScreen.kt:3f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:40f</ID>
+    <ID>MagicNumber:CanvasScreen.kt:8</ID>
+    <ID>MagicNumber:EdgeAutoPan.kt:1_000_000_000f</ID>
+    <ID>MagicNumber:EdgeAutoPan.kt:50_000_000L</ID>
+    <ID>MagicNumber:ExportTypography.kt:ExportTypography.Companion$14f</ID>
+    <ID>MagicNumber:ExportTypography.kt:ExportTypography.Companion$15f</ID>
+    <ID>MagicNumber:ExportTypography.kt:ExportTypography.Companion$21f</ID>
+    <ID>MagicNumber:ExportTypography.kt:ExportTypography.Companion$22.5f</ID>
+    <ID>MagicNumber:GuideSheet.kt:0xFF23211E</ID>
+    <ID>MagicNumber:GuideSheet.kt:0xFF8D8882</ID>
+    <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$10L</ID>
+    <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$12</ID>
+    <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$216</ID>
+    <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$255</ID>
+    <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$256</ID>
+    <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$4</ID>
+    <ID>MagicNumber:ImageAssetStore.kt:ImageAssetStore$8</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$100_000_000L</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$1024</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$128</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$180</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$2048</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$256</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$270</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$512</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$64</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$65535</ID>
+    <ID>MagicNumber:ImageDecodePolicy.kt:ImageDecodePolicy$90</ID>
+    <ID>MagicNumber:ImageDelivery.kt:ImageDelivery$100</ID>
+    <ID>MagicNumber:ImageDelivery.kt:ImageDelivery$29</ID>
+    <ID>MagicNumber:ImageElement.kt:36</ID>
+    <ID>MagicNumber:ImageElement.kt:ImageElement$0.0001</ID>
+    <ID>MagicNumber:ImageElements.kt:0xFF8D8882</ID>
+    <ID>MagicNumber:ImageElements.kt:0xFFC54B32</ID>
+    <ID>MagicNumber:ImageElements.kt:0xFFE9E6E1</ID>
+    <ID>MagicNumber:ImageElements.kt:1.2f</ID>
+    <ID>MagicNumber:ImageElements.kt:16f</ID>
+    <ID>MagicNumber:ImageResources.kt:ImageResources$128</ID>
+    <ID>MagicNumber:InkLayer.kt:0.1f</ID>
+    <ID>MagicNumber:InkLayer.kt:0x19C54B32</ID>
+    <ID>MagicNumber:InkLayer.kt:0x76C54B32</ID>
+    <ID>MagicNumber:InkLayer.kt:0xFFC54B32</ID>
+    <ID>MagicNumber:InkLayer.kt:16f</ID>
+    <ID>MagicNumber:InkLayer.kt:64</ID>
+    <ID>MagicNumber:InkLayer.kt:8f</ID>
+    <ID>MagicNumber:MainActivity.kt:MainActivity$0xFF23211E</ID>
+    <ID>MagicNumber:MainActivity.kt:MainActivity$0xFFC54B32</ID>
+    <ID>MagicNumber:MainActivity.kt:MainActivity$0xFFFCFCFB</ID>
+    <ID>MagicNumber:OffscreenIndicators.kt:180f</ID>
+    <ID>MagicNumber:PngValidation.kt:0xffffffffL</ID>
+    <ID>MagicNumber:PngValidation.kt:10</ID>
+    <ID>MagicNumber:PngValidation.kt:11</ID>
+    <ID>MagicNumber:PngValidation.kt:12</ID>
+    <ID>MagicNumber:PngValidation.kt:13</ID>
+    <ID>MagicNumber:PngValidation.kt:13L</ID>
+    <ID>MagicNumber:PngValidation.kt:16</ID>
+    <ID>MagicNumber:PngValidation.kt:255</ID>
+    <ID>MagicNumber:PngValidation.kt:26</ID>
+    <ID>MagicNumber:PngValidation.kt:4</ID>
+    <ID>MagicNumber:PngValidation.kt:71</ID>
+    <ID>MagicNumber:PngValidation.kt:78</ID>
+    <ID>MagicNumber:PngValidation.kt:8</ID>
+    <ID>MagicNumber:PngValidation.kt:80</ID>
+    <ID>MagicNumber:SemanticNavigation.kt:.36f</ID>
+    <ID>MagicNumber:SemanticNavigation.kt:16f</ID>
+    <ID>MagicNumber:SemanticNavigation.kt:20f</ID>
+    <ID>MagicNumber:SemanticNavigation.kt:4f</ID>
+    <ID>MagicNumber:SemanticNavigation.kt:5f</ID>
+    <ID>MagicNumber:SemanticNavigation.kt:9f</ID>
+    <ID>MagicNumber:SharePlan.kt:16_000_000</ID>
+    <ID>MagicNumber:SharePlan.kt:24</ID>
+    <ID>MagicNumber:SharePlan.kt:4096</ID>
+    <ID>MagicNumber:ShareSheet.kt:0xFF8D8882</ID>
+    <ID>MagicNumber:ShareSheet.kt:0xFFEEECE8</ID>
+    <ID>MagicNumber:ShareSheet.kt:0xFFF3F2EF</ID>
+    <ID>MagicNumber:ShareSheet.kt:0xFFFCFCFB</ID>
+    <ID>MagicNumber:SpatialElements.kt:0xFFFCFCFB</ID>
+    <ID>MagicNumber:SpatialElements.kt:14f</ID>
+    <ID>MagicNumber:SpatialElements.kt:16f</ID>
+    <ID>MagicNumber:SpatialElements.kt:40</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:10f</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:11f</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:15</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:16</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:20f</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:22f</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:24</ID>
+    <ID>MagicNumber:SpatialGeometry.kt:3</ID>
+    <ID>MagicNumber:ViewportHistory.kt:ViewportFocus$.15f</ID>
+    <ID>MagicNumber:ViewportHistory.kt:ViewportFocus$3f</ID>
+    <ID>MagicNumber:ViewportHistory.kt:ViewportHistory$.01f</ID>
+    <ID>MagicNumber:ViewportHistory.kt:ViewportHistory$.15f</ID>
+    <ID>MagicNumber:ViewportHistory.kt:ViewportHistory$3f</ID>
+    <ID>MatchingDeclarationName:BoardGeometry.kt:RegionLabelSize</ID>
+    <ID>MatchingDeclarationName:CanvasControls.kt:SpatialTool</ID>
+    <ID>MatchingDeclarationName:ImageDescriptionDialog.kt:ImageDescriptionDraft</ID>
+    <ID>MatchingDeclarationName:InkLayer.kt:InkPreview</ID>
+    <ID>MaxLineLength:CanvasDatabase.kt:CanvasDao$arrows.map { it.boardId }</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:)</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:.</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:&lt;no name provided&gt;$if</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:&lt;no name provided&gt;$override</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:Box</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:EditorOption</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:EditorOption(stringResource(R.string.menu_close), false, false, enabled = true) { menuTarget = null }</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:EditorOption(stringResource(if (saveFailed) R.string.retry else R.string.done), false, true, enabled = !saving) { commitDraft() }</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:ImageDescriptionDialog</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:baseNavigationAllowed()</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:board.elements</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:displaySnapshot.images.filterIndexed { index, it -&gt; it != sourceSnapshot.images[index] }.map { it.id }</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:editorSession.imageDescriptionDraft.value?.let { "image:${it.sessionId}" } -&gt; closeImageDescription()</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:editorSession.regionNameDraft.value?.let { "region:${it.sessionId}" } -&gt; closeRegionName()</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:guidance</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:if</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:if (current.text.isEmpty()) Text(stringResource(R.string.write_hint), color = muted, fontSize = 14.sp)</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:modifier</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:selectedId = selectedIds.singleOrNull()?.takeIf { id -&gt; board.elements.any { it.id == id } }</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:tool == SpatialTool.NONE</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:val width = if (kind == ShapeKind.REGION) 200f else if (kind == ShapeKind.RECTANGLE) 120f else 110f</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:writeTracedDraft("existingMenu", Draft(id, element.x, element.y, element.text, element.kind, element.color))</ID>
+    <ID>MaxLineLength:CanvasScreen.kt:}</ID>
+    <ID>MaxLineLength:CanvasStore.kt:CanvasStore$val targets = (snapshot.texts.map { it.id } + snapshot.shapes.map { it.id } + snapshot.images.map { it.id }).toSet()</ID>
+    <ID>MaxLineLength:ExportTypography.kt:ExportTypography.Companion$return</ID>
+    <ID>MaxLineLength:ImageElements.kt:Box</ID>
+    <ID>MaxLineLength:ImageImportViewModel.kt:ImageImportViewModel$if</ID>
+    <ID>MaxLineLength:InkStrokeRow.kt:InkStrokeRow.Companion$fun</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$ShareImportReceiptRow(request.requestId, shown.id, request.elementId)</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$boardSessions.saveStateFor(shown.id, shown.state.snapshot()).value is BoardSaveState.Failed</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$boardSessions.setShareSaveOperation { boardId, snapshot, receipt -&gt; store.saveShare(boardId, snapshot, receipt) }</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$destinationName = importBoards.value.firstOrNull { it.id == importState.request?.destinationId }?.name</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$externalInteractionBlocked</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas }</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$if</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$if (imageImports.state.manualRetry) openBoard(stored) else imageImports.fail(request.requestId)</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$if (shareImports.state.blocksCanvas || !baseImportReady(ignoreImage = true)) return@LaunchedEffect</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$importState.request?.destinationId</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$onHelp = { if (!shareImports.state.blocksCanvas &amp;&amp; !imageImports.state.blocksCanvas) guide.show() }</ID>
+    <ID>MaxLineLength:MainActivity.kt:MainActivity$onShareSelection</ID>
+    <ID>MaxLineLength:PngValidation.kt:var filter = pass.start + ((start - pass.start + pass.stride - 1) / pass.stride) * pass.stride</ID>
+    <ID>MaxLineLength:ShareImportRequest.kt:ShareImportState$val</ID>
+    <ID>MaxLineLength:SpatialElements.kt:drawOval(displayColor, topLeft = topLeft, size = androidx.compose.ui.geometry.Size(width, height), style = style)</ID>
+    <ID>NestedBlockDepth:BoardThumbnail.kt:internal fun drawBoardThumbnail</ID>
+    <ID>NestedBlockDepth:ImageAssetStore.kt:ImageAssetStore$private fun staticMime: String</ID>
+    <ID>NestedBlockDepth:PngValidation.kt:internal fun verifyPngPixels</ID>
+    <ID>NoNameShadowing:CanvasScreen.kt:{ if (!blankTapIsLive(it)) cancelBlankTap() }</ID>
+    <ID>ReturnCount:BoardSessionViewModel.kt:BoardSessionViewModel$fun requestImageImport: BoardSaveAcknowledgement?</ID>
+    <ID>ReturnCount:BoardSessionViewModel.kt:BoardSessionViewModel$fun requestShareImport: BoardSaveAcknowledgement?</ID>
+    <ID>ReturnCount:BoardState.kt:BoardState$fun edit: Boolean</ID>
+    <ID>ReturnCount:BoardState.kt:BoardState$fun updateArrow: Boolean</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun activateNonText: Boolean</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun activateText: Boolean</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun commitDraft</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun commitRegionName</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun hitCanvas: Pair&lt;TextElement?, String?&gt;</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun hitSpatial: String?</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun navigateIndicator: Boolean</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun nudge: Boolean</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun openImageDescription: Boolean</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun removeSelection: Boolean</ID>
+    <ID>ReturnCount:CanvasScreen.kt:fun tap</ID>
+    <ID>ReturnCount:CanvasScreen.kt:suspend fun focusEditorInput</ID>
+    <ID>ReturnCount:EdgeAutoPan.kt:internal fun edgeAutoPanVelocity: Offset</ID>
+    <ID>ReturnCount:EditorImeWindow.kt:internal suspend fun awaitEditorImeWindow: Boolean</ID>
+    <ID>ReturnCount:ImageElement.kt:ImageElement$fun resized: ImageElement</ID>
+    <ID>ReturnCount:MainActivity.kt:MainActivity$fun baseImportReady: Boolean</ID>
+    <ID>ReturnCount:OffscreenIndicators.kt:fun offscreenIndicatorLayouts: List&lt;IndicatorLayout&gt;</ID>
+    <ID>ReturnCount:PanFling.kt:PanFlingController$fun isLive: Boolean</ID>
+    <ID>ReturnCount:RenderedGeometry.kt:fun BoardSnapshot.arrowRenderGeometry: ArrowRenderGeometry?</ID>
+    <ID>ReturnCount:SpatialGeometry.kt:fun BoardSnapshot.arrowPoints: Pair&lt;WorldPoint, WorldPoint&gt;?</ID>
+    <ID>ReturnCount:SpatialGeometry.kt:fun BoardSnapshot.distanceToArrow: Float</ID>
+    <ID>ReturnCount:SpatialGeometry.kt:fun BoardSnapshot.resolve: WorldPoint?</ID>
+    <ID>ReturnCount:SpatialGeometry.kt:fun ShapeElement.containsInterior: Boolean</ID>
+    <ID>ReturnCount:SpatialGeometry.kt:fun ShapeElement.hitStroke: Boolean</ID>
+    <ID>ReturnCount:SpatialGeometry.kt:fun inScope: Boolean</ID>
+    <ID>ReturnCount:ViewportHistory.kt:ViewportHistory$fun record: Boolean</ID>
+    <ID>ReturnCount:ViewportHistory.kt:ViewportHistory$private fun restore: Viewport?</ID>
+    <ID>ThrowsCount:ImageAssetStore.kt:ImageAssetStore$fun import: ImageAsset</ID>
+    <ID>ThrowsCount:ImageAssetStore.kt:ImageAssetStore$private fun decodeFile: Bitmap</ID>
+    <ID>ThrowsCount:ImageAssetStore.kt:ImageAssetStore$private fun sourceFacts: SourceFacts</ID>
+    <ID>ThrowsCount:MainActivity.kt:MainActivity$override fun onCreate</ID>
+    <ID>ThrowsCount:PngValidation.kt:internal fun verifyPngPixels</ID>
+    <ID>TooGenericExceptionCaught:BoardImageRenderer.kt:BoardImageRenderer$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:BoardListActionViewModel.kt:BoardListActionViewModel$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CanvasStore.kt:CanvasStore$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:GuideViewModel.kt:GuideViewModel$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ImageAssetStore.kt:ImageAssetStore$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ImageAssetStore.kt:ImageAssetStore$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ImageDelivery.kt:ImageDelivery$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ImageImportCheckpoint.kt:ImageImportCheckpoint$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:MainActivity.kt:MainActivity$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ShareImportCheckpoint.kt:ShareImportCheckpoint$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ShareSaveOperation.kt:error: Throwable</ID>
+    <ID>TooManyFunctions:BoardSessionViewModel.kt:BoardSessionViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:BoardState.kt:BoardState</ID>
+    <ID>TooManyFunctions:CanvasDatabase.kt:CanvasDao</ID>
+    <ID>TooManyFunctions:CanvasStore.kt:CanvasStore</ID>
+    <ID>TooManyFunctions:ImageAssetStore.kt:ImageAssetStore</ID>
+    <ID>TooManyFunctions:ImageImportViewModel.kt:ImageImportViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:ShareImportViewModel.kt:ShareImportViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:SpatialGeometry.kt:com.thinkcanvas.canvas.SpatialGeometry.kt</ID>
+    <ID>TooManyFunctions:ViewportHistory.kt:ViewportHistory</ID>
+    <ID>UnnecessaryBracesAroundTrailingLambda:CanvasScreen.kt:rememberUpdatedState</ID>
+    <ID>UnnecessaryNotNullOperator:ViewportHistory.kt:ViewportHistory$start!!</ID>
+    <ID>UnsafeCallOnNullableType:CanvasScreen.kt:draft!!</ID>
+    <ID>UnsafeCallOnNullableType:CanvasScreen.kt:drawingKind!!</ID>
+    <ID>UnsafeCallOnNullableType:CanvasScreen.kt:handlePreview!!</ID>
+    <ID>UnsafeCallOnNullableType:CanvasScreen.kt:imageDraft!!</ID>
+    <ID>UnsafeCallOnNullableType:SpatialGeometry.kt:centerOf(it.id)!!</ID>
+    <ID>UnsafeCallOnNullableType:SpatialGeometry.kt:source.centerOf(element.id)!!</ID>
+    <ID>UnsafeCallOnNullableType:SpatialGeometry.kt:source.centerOf(it.id)!!</ID>
+    <ID>UnusedImport:BoardGeometry.kt:import com.thinkcanvas.canvas.arrowControl</ID>
+    <ID>UnusedImport:BoardGeometry.kt:import com.thinkcanvas.canvas.arrowPoints</ID>
+    <ID>UnusedImport:BoardGeometry.kt:import com.thinkcanvas.canvas.boundsOf</ID>
+    <ID>UnusedImport:BoardImageRenderer.kt:import com.thinkcanvas.canvas.arrowControl</ID>
+    <ID>UnusedImport:BoardImageRenderer.kt:import com.thinkcanvas.canvas.arrowPoints</ID>
+    <ID>UnusedImport:BoardImageRenderer.kt:import kotlin.math.atan2</ID>
+    <ID>UnusedImport:BoardImageRenderer.kt:import kotlin.math.cos</ID>
+    <ID>UnusedImport:BoardImageRenderer.kt:import kotlin.math.sin</ID>
+    <ID>UnusedImport:CanvasScreen.kt:import kotlinx.coroutines.CancellationException</ID>
+    <ID>UnusedImport:CanvasScreen.kt:import kotlinx.coroutines.Deferred</ID>
+    <ID>UnusedImport:CanvasScreen.kt:import kotlinx.coroutines.withTimeoutOrNull</ID>
+    <ID>UnusedImport:SharePlan.kt:import com.thinkcanvas.canvas.arrowControl</ID>
+    <ID>UnusedImport:SharePlan.kt:import kotlin.math.min</ID>
+    <ID>UnusedImport:SpatialElements.kt:import kotlin.math.atan2</ID>
+    <ID>UnusedImport:SpatialElements.kt:import kotlin.math.cos</ID>
+    <ID>UnusedImport:SpatialElements.kt:import kotlin.math.sin</ID>
+    <ID>UnusedVariable:CanvasScreen.kt:pass</ID>
+    <ID>UnusedVariable:CanvasScreen.kt:val latestDraft = rememberUpdatedState(draft)</ID>
+    <ID>UnusedVariable:ImageElements.kt:val density = LocalDensity.current</ID>
+    <ID>UseCheckNotNull:BoardListActionViewModel.kt:BoardListActionViewModel$check(store.duplicate(action.boardId) != null) { "ボードが見つかりません" }</ID>
+    <ID>UseOrEmpty:ArrowAttachmentDialog.kt:shape.name.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""</ID>
+    <ID>UseOrEmpty:CanvasScreen.kt:movingPreview?.first ?: emptySet()</ID>
+    <ID>UseRequireNotNull:CanvasDatabase.kt:CanvasDao$require(board(boardId) != null) { "保存先のボードが見つかりません" }</ID>
+  </CurrentIssues>
+</SmellBaseline>
