@@ -34,9 +34,12 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.ui.platform.LocalResources
+import com.thinkcanvas.R
+import com.thinkcanvas.theme.CanvasPalette
 
-private val inkColor = Color(0xFF23211E)
-private val redColor = Color(0xFFC54B32)
+private val inkColor = CanvasPalette.Ink
+private val redColor = CanvasPalette.Vermilion
 
 data class SpatialPreview(
     val start: WorldPoint,
@@ -71,6 +74,7 @@ fun SpatialElements(
     onReverse: (String) -> Boolean,
     renderedBounds: Map<String, WorldBounds> = emptyMap(),
 ) {
+    val strings = LocalResources.current
     val density = LocalDensity.current
     Canvas(Modifier.fillMaxSize()) {
         fun screen(p: WorldPoint): Offset {
@@ -239,43 +243,43 @@ fun SpatialElements(
                 .width(width).height(height), contentAlignment = Alignment.Center) {
                 Text(shape.name, color = labelColor, fontSize = 18.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { contentDescription = "囲み: ${shape.name}" })
+                    modifier = Modifier.semantics { contentDescription = strings.getString(R.string.region_label_description, shape.name) })
             }
         } else Text(shape.name, color = labelColor,
             fontSize = DetailedRenderFacts.REGION_LABEL_SIZE_SP.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .widthIn(max = with(density) { (canvasWidthPx - 40).coerceAtLeast(1).toDp() })
-                .background(Color(0xFFFCFCFB)).semantics { contentDescription = "囲み: ${shape.name}" })
+                .background(CanvasPalette.Paper).semantics { contentDescription = strings.getString(R.string.region_label_description, shape.name) })
     }
     snapshot.shapes.filter { projection.visible(it.id) }.forEach { shape ->
         val (x, y) = viewport.worldToScreen(shape.x + shape.width / 2f, shape.y + shape.height / 2f)
         val kind = when (shape.kind) {
-            ShapeKind.RECTANGLE -> "四角"
-            ShapeKind.ELLIPSE -> "丸"
-            ShapeKind.REGION -> "囲み"
+            ShapeKind.RECTANGLE -> strings.getString(R.string.shape_kind_rectangle)
+            ShapeKind.ELLIPSE -> strings.getString(R.string.shape_kind_ellipse)
+            ShapeKind.REGION -> strings.getString(R.string.shape_kind_region)
         }
         Box(Modifier.offset { IntOffset(x.roundToInt() - 24.dp.roundToPx(),
             y.roundToInt() - 24.dp.roundToPx()) }.size(48.dp).semantics {
-            contentDescription = if (shape.name.isBlank()) kind else "$kind: ${shape.name}"
-            stateDescription = if (shape.id in selected) "選択中" else "未選択"
+            contentDescription = if (shape.name.isBlank()) kind else strings.getString(R.string.element_named_description, kind, shape.name)
+            stateDescription = if (shape.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)
             val primaryLabel = if (shape.kind == ShapeKind.REGION && projection.farLikeRegion(shape.id))
-                "囲みへ移動"
-            else selectionTapLabel(shape.id, selected,
-                if (shape.kind == ShapeKind.REGION && shape.id in selected) "囲みの名前を編集" else "選択")
+                strings.getString(R.string.element_go_to_region)
+            else selectionTapLabel(strings, shape.id, selected,
+                if (shape.kind == ShapeKind.REGION && shape.id in selected) strings.getString(R.string.element_rename_region) else strings.getString(R.string.select))
             onClick(label = primaryLabel) { onSelect(shape.id) }
             customActions = listOf(
-                if (shape.id in selected) CustomAccessibilityAction("選択から外す") { onRemove(shape.id) }
-                else CustomAccessibilityAction("選択に追加") { onAdd(shape.id) },
-                CustomAccessibilityAction("左へ移動") { onMove(shape.id, -16f, 0f) },
-                CustomAccessibilityAction("右へ移動") { onMove(shape.id, 16f, 0f) },
-                CustomAccessibilityAction("上へ移動") { onMove(shape.id, 0f, -16f) },
-                CustomAccessibilityAction("下へ移動") { onMove(shape.id, 0f, 16f) },
-                CustomAccessibilityAction("大きくする") { onHandle(shape.id, HandleKind.RESIZE) },
+                if (shape.id in selected) CustomAccessibilityAction(strings.getString(R.string.canvas_remove_from_selection)) { onRemove(shape.id) }
+                else CustomAccessibilityAction(strings.getString(R.string.canvas_add_to_selection)) { onAdd(shape.id) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(shape.id, -16f, 0f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(shape.id, 16f, 0f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_up)) { onMove(shape.id, 0f, -16f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(shape.id, 0f, 16f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_enlarge)) { onHandle(shape.id, HandleKind.RESIZE) },
                 if (shape.kind == ShapeKind.REGION)
-                    CustomAccessibilityAction("囲みの名前を編集") { onRename(shape.id) }
-                else CustomAccessibilityAction("色を変更") { onColor(shape.id) },
-                CustomAccessibilityAction("削除") { onDelete(shape.id) },
+                    CustomAccessibilityAction(strings.getString(R.string.element_rename_region)) { onRename(shape.id) }
+                else CustomAccessibilityAction(strings.getString(R.string.element_change_color)) { onColor(shape.id) },
+                CustomAccessibilityAction(strings.getString(R.string.element_delete)) { onDelete(shape.id) },
             )
         })
     }
@@ -285,32 +289,32 @@ fun SpatialElements(
         val (x, y) = viewport.worldToScreen(point.x, point.y)
         Box(Modifier.offset { IntOffset(x.roundToInt() - 24.dp.roundToPx(),
             y.roundToInt() - 24.dp.roundToPx()) }.size(48.dp).semantics {
-            contentDescription = "矢印"
-            stateDescription = if (arrow.id in selected) "選択中" else "未選択"
-            onClick(label = selectionTapLabel(arrow.id, selected)) { onSelect(arrow.id) }
+            contentDescription = strings.getString(R.string.element_arrow)
+            stateDescription = if (arrow.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)
+            onClick(label = selectionTapLabel(strings, arrow.id, selected)) { onSelect(arrow.id) }
             customActions = listOf(
-                if (arrow.id in selected) CustomAccessibilityAction("選択から外す") { onRemove(arrow.id) }
-                else CustomAccessibilityAction("選択に追加") { onAdd(arrow.id) },
-                CustomAccessibilityAction("左へ移動") { onMove(arrow.id, -16f, 0f) },
-                CustomAccessibilityAction("右へ移動") { onMove(arrow.id, 16f, 0f) },
-                CustomAccessibilityAction("上へ移動") { onMove(arrow.id, 0f, -16f) },
-                CustomAccessibilityAction("下へ移動") { onMove(arrow.id, 0f, 16f) },
-                CustomAccessibilityAction("始点を自由端にする") { onHandle(arrow.id, HandleKind.FROM) },
-                CustomAccessibilityAction("終点を自由端にする") { onHandle(arrow.id, HandleKind.TO) },
-                CustomAccessibilityAction("始点を接続・付け替え") { onConnect(arrow.id, HandleKind.FROM) },
-                CustomAccessibilityAction("終点を接続・付け替え") { onConnect(arrow.id, HandleKind.TO) },
-                CustomAccessibilityAction("曲げる") { onHandle(arrow.id, HandleKind.BEND) },
-                CustomAccessibilityAction("反転") { onReverse(arrow.id) },
-                CustomAccessibilityAction("削除") { onDelete(arrow.id) },
+                if (arrow.id in selected) CustomAccessibilityAction(strings.getString(R.string.canvas_remove_from_selection)) { onRemove(arrow.id) }
+                else CustomAccessibilityAction(strings.getString(R.string.canvas_add_to_selection)) { onAdd(arrow.id) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(arrow.id, -16f, 0f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(arrow.id, 16f, 0f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_up)) { onMove(arrow.id, 0f, -16f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(arrow.id, 0f, 16f) },
+                CustomAccessibilityAction(strings.getString(R.string.arrow_free_start)) { onHandle(arrow.id, HandleKind.FROM) },
+                CustomAccessibilityAction(strings.getString(R.string.arrow_free_end)) { onHandle(arrow.id, HandleKind.TO) },
+                CustomAccessibilityAction(strings.getString(R.string.arrow_connect_start)) { onConnect(arrow.id, HandleKind.FROM) },
+                CustomAccessibilityAction(strings.getString(R.string.arrow_connect_end)) { onConnect(arrow.id, HandleKind.TO) },
+                CustomAccessibilityAction(strings.getString(R.string.arrow_bend)) { onHandle(arrow.id, HandleKind.BEND) },
+                CustomAccessibilityAction(strings.getString(R.string.arrow_reverse)) { onReverse(arrow.id) },
+                CustomAccessibilityAction(strings.getString(R.string.element_delete)) { onDelete(arrow.id) },
             )
         })
     }
     snapshot.shapes.filter { it.id in selected }.forEach { shape ->
         val (x, y) = viewport.worldToScreen(shape.x + shape.width, shape.y + shape.height)
-        Handle(x, y, "サイズ変更") { onHandle(shape.id, HandleKind.RESIZE) }
+        Handle(x, y, strings.getString(R.string.handle_resize)) { onHandle(shape.id, HandleKind.RESIZE) }
         val (moveX, moveY) = viewport.worldToScreen(shape.x + shape.width / 2f,
             shape.y + shape.height + 14f)
-        Handle(moveX, moveY, "移動") { onHandle(shape.id, HandleKind.MOVE) }
+        Handle(moveX, moveY, strings.getString(R.string.handle_move)) { onHandle(shape.id, HandleKind.MOVE) }
     }
     snapshot.arrows.filter { it.id in selected }.forEach { arrow ->
         snapshot.arrowRenderGeometry(arrow, viewport.scale, density.density, renderedBounds)
@@ -319,14 +323,14 @@ fun SpatialElements(
             val b = geometry.end
             val (ax, ay) = viewport.worldToScreen(a.x, a.y)
             val (bx, by) = viewport.worldToScreen(b.x, b.y)
-            Handle(ax, ay, "始点を接続・付け替え") { onConnect(arrow.id, HandleKind.FROM) }
-            Handle(bx, by, "終点を接続・付け替え") { onConnect(arrow.id, HandleKind.TO) }
+            Handle(ax, ay, strings.getString(R.string.arrow_connect_start)) { onConnect(arrow.id, HandleKind.FROM) }
+            Handle(bx, by, strings.getString(R.string.arrow_connect_end)) { onConnect(arrow.id, HandleKind.TO) }
         }
         snapshot.arrowRenderGeometry(arrow, viewport.scale, density.density, renderedBounds)
             ?.let { geometry ->
             val c = geometry.control
             val (x, y) = viewport.worldToScreen(c.x, c.y)
-            Handle(x, y, "曲がりを変更") { onHandle(arrow.id, HandleKind.BEND) }
+            Handle(x, y, strings.getString(R.string.handle_bend)) { onHandle(arrow.id, HandleKind.BEND) }
         }
     }
 }

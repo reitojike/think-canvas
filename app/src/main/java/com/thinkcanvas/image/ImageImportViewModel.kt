@@ -1,5 +1,6 @@
 package com.thinkcanvas.image
 
+import com.thinkcanvas.R
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +30,7 @@ data class ImageImportState(
     val launchNeeded: Boolean = false,
     val hidden: Boolean = false,
     val manualRetry: Boolean = false,
-    val message: String = "画像を取り込めませんでした。もう一度お試しください",
+    @androidx.annotation.StringRes val messageRes: Int = R.string.image_intake_failed,
 ) {
     val blocksCanvas: Boolean get() = phase != ImageImportPhase.IDLE && !hidden
 }
@@ -64,12 +65,12 @@ class ImageImportViewModel : ViewModel() {
                         store.writeImageCheckpoint(taskToken, null)
                         state = ImageImportState(ImageImportPhase.IDLE)
                     } else state = ImageImportState(ImageImportPhase.FAILED, request,
-                        message = if (request.accepted == null) "画像の選択が中断されました。もう一度選んでください"
-                            else "画像の取り込みを再試行してください")
+                        messageRes = if (request.accepted == null) R.string.image_picker_interrupted
+                            else R.string.image_retry_intake)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { state = ImageImportState(ImageImportPhase.FAILED,
-                message = "画像の取り込み状態を復元できません。もう一度選んでください") }
+                messageRes = R.string.image_restore_failed) }
         }
     }
 
@@ -182,7 +183,7 @@ class ImageImportViewModel : ViewModel() {
         if (state.phase != ImageImportPhase.ACCEPTED || state.request?.requestId != requestId ||
             acknowledgement != null || finishing) return
         clear(requestId, ImageImportState(ImageImportPhase.FAILED,
-            message = "追加先のボードが削除されました。画像を選び直してください"))
+            messageRes = R.string.image_target_missing))
     }
 
     private suspend fun clear(requestId: String?, cleared: ImageImportState = ImageImportState(ImageImportPhase.IDLE)) {

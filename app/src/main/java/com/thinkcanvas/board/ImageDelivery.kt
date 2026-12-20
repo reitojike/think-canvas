@@ -1,5 +1,6 @@
 package com.thinkcanvas.board
 
+import com.thinkcanvas.R
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -7,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
@@ -29,7 +29,6 @@ object ImageDelivery {
 
     suspend fun saveToPhotos(context: Context, bytes: ByteArray): Uri =
         withContext(Dispatchers.IO) {
-            require(Build.VERSION.SDK_INT >= 29)
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName())
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
@@ -77,17 +76,17 @@ object ImageDelivery {
     fun copy(context: Context, uri: Uri) {
         val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         manager.setPrimaryClip(ClipData.newUri(context.contentResolver,
-            "ThinkCanvas 画像", uri))
+            context.getString(R.string.image_clip_label), uri))
     }
 
     internal fun shareIntent(context: Context, uri: Uri): Intent {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newUri(context.contentResolver, "ThinkCanvas 画像", uri)
+            clipData = ClipData.newUri(context.contentResolver, context.getString(R.string.image_clip_label), uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(intent, "画像を共有")
+        return Intent.createChooser(intent, context.getString(R.string.image_chooser_title))
     }
 
     private fun fileName(): String = "think-canvas-${System.currentTimeMillis()}.png"

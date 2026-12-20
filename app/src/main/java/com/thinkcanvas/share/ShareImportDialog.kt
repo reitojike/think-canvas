@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.thinkcanvas.data.BoardRow
+import androidx.compose.ui.res.stringResource
+import com.thinkcanvas.R
 
 @Composable
 fun ShareImportDialog(state: ShareImportState, boards: List<BoardRow>, destinationName: String?,
@@ -32,44 +34,46 @@ fun ShareImportDialog(state: ShareImportState, boards: List<BoardRow>, destinati
     val cancelable = (picking || preview) && enabled
     AlertDialog(
         onDismissRequest = { if (cancelable) onCancel() },
-        title = { Text(if (picking) "取り込み先を選択" else "共有テキスト") },
+        title = { Text(stringResource(if (picking) R.string.share_import_pick_title else R.string.share_import_title)) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (picking || preview) {
                     Text(checkNotNull(state.request).text, Modifier.padding(bottom = 16.dp))
                     if (picking) {
-                        if (boards.isEmpty()) Text("ボードがありません")
+                        if (boards.isEmpty()) Text(stringResource(R.string.share_import_no_boards))
                         boards.forEach { board ->
                             val selected = board.id == state.request.destinationId
                             Row(Modifier.fillMaxWidth().semantics { this.selected = selected }
                                 .clickable(enabled = enabled, role = Role.RadioButton) { onPick(board.id) }
                                 .padding(vertical = 8.dp)) {
                                 RadioButton(selected, onClick = null)
-                                Text(board.name.ifBlank { "無題のボード" }, Modifier.padding(top = 12.dp))
+                                Text(board.name.ifBlank { stringResource(R.string.board_name) }, Modifier.padding(top = 12.dp))
                             }
                         }
-                        TextButton(enabled = enabled, onClick = onCreate) { Text("新しいボード") }
+                        TextButton(enabled = enabled, onClick = onCreate) { Text(stringResource(R.string.board_list_new_board)) }
                     } else {
-                        Text("取り込み先: ${destinationName?.ifBlank { "無題のボード" } ?: "読み込み中"}")
-                        TextButton(enabled = enabled, onClick = onChange) { Text("取り込み先を変更") }
+                        Text(stringResource(R.string.share_import_destination,
+                            destinationName?.ifBlank { stringResource(R.string.board_name) }
+                                ?: stringResource(R.string.share_import_destination_loading)))
+                        TextButton(enabled = enabled, onClick = onChange) { Text(stringResource(R.string.share_import_change_destination)) }
                     }
                 } else Text(when (state.phase) {
-                    ShareImportPhase.FAILED -> "取り込みを完了できませんでした。同じ内容で再試行できます"
-                    ShareImportPhase.SAVING -> "保存しています"
-                    else -> "取り込み先を準備しています"
+                    ShareImportPhase.FAILED -> stringResource(R.string.share_import_failed)
+                    ShareImportPhase.SAVING -> stringResource(R.string.share_import_saving)
+                    else -> stringResource(R.string.share_import_preparing)
                 })
             }
         },
         confirmButton = {
             when {
                 preview -> TextButton(enabled = enabled && destinationReady && destinationName != null,
-                    onClick = onConfirm) { Text("取り込む") }
+                    onClick = onConfirm) { Text(stringResource(R.string.share_import_confirm)) }
                 state.phase == ShareImportPhase.FAILED -> TextButton(enabled = enabled,
-                    onClick = onRetry) { Text(if (state.request?.accepted == true) "保存を再試行" else "再試行") }
+                    onClick = onRetry) { Text(stringResource(if (state.request?.accepted == true) R.string.share_import_retry_save else R.string.retry)) }
             }
         },
         dismissButton = if (picking || preview) ({
-            TextButton(enabled = enabled, onClick = onCancel) { Text("キャンセル") }
+            TextButton(enabled = enabled, onClick = onCancel) { Text(stringResource(R.string.dialog_cancel)) }
         }) else null,
     )
 }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke as ComposeStroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -28,12 +27,15 @@ import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalResources
+import com.thinkcanvas.R
+import com.thinkcanvas.theme.CanvasPalette
 
 data class InkPreview(val kind: InkKind, val inputType: InkInputType, val points: List<InkPoint>)
 
 private fun inkBrush(kind: InkKind): Brush = if (kind == InkKind.PEN)
-    Brush.createWithColorIntArgb(StockBrushes.marker(), 0xFF23211E.toInt(), kind.renderedWidthWorld(), 0.1f)
-else Brush.createWithColorIntArgb(StockBrushes.marker(), 0x76C54B32, kind.renderedWidthWorld(), 0.1f)
+    Brush.createWithColorIntArgb(StockBrushes.marker(), CanvasPalette.INK_ARGB, kind.renderedWidthWorld(), 0.1f)
+else Brush.createWithColorIntArgb(StockBrushes.marker(), CanvasPalette.MARKER_ARGB, kind.renderedWidthWorld(), 0.1f)
 
 internal fun makeStroke(kind: InkKind, inputType: InkInputType, points: List<InkPoint>): Stroke {
     val batch = MutableStrokeInputBatch()
@@ -61,6 +63,7 @@ fun InkLayer(
     onMove: (String, Float, Float) -> Boolean,
     onDelete: (String) -> Boolean,
 ) {
+    val strings = LocalResources.current
     val renderer = remember { CanvasStrokeRenderer.create() }
     val prepared = remember(elements, kind) {
         elements.filter { it.kind == kind }.flatMap { element ->
@@ -89,9 +92,9 @@ fun InkLayer(
             val (x, y) = viewport.worldToScreen(bounds.left, bounds.top)
             val width = (bounds.right - bounds.left) * viewport.scale
             val height = (bounds.bottom - bounds.top) * viewport.scale
-            drawRect(Color(0x19C54B32), androidx.compose.ui.geometry.Offset(x - 8f, y - 8f),
+            drawRect(CanvasPalette.InkSelectionFill, androidx.compose.ui.geometry.Offset(x - 8f, y - 8f),
                 androidx.compose.ui.geometry.Size(width + 16f, height + 16f))
-            drawRect(Color(0xFFC54B32), androidx.compose.ui.geometry.Offset(x - 8f, y - 8f),
+            drawRect(CanvasPalette.Vermilion, androidx.compose.ui.geometry.Offset(x - 8f, y - 8f),
                 androidx.compose.ui.geometry.Size(width + 16f, height + 16f),
                 style = ComposeStroke(width = 1.dp.toPx()))
         }
@@ -101,15 +104,15 @@ fun InkLayer(
         val (x, y) = viewport.worldToScreen(center.x, center.y)
         Box(Modifier.offset { IntOffset(x.roundToInt() - 24.dp.roundToPx(),
             y.roundToInt() - 24.dp.roundToPx()) }.size(48.dp).semantics {
-            contentDescription = if (kind == InkKind.PEN) "ペンの線" else "マーカーの線"
-            stateDescription = if (element.id in selected) "選択中" else "未選択"
-            onClick(label = selectionTapLabel(element.id, selected)) { onSelect(element.id) }
+            contentDescription = if (kind == InkKind.PEN) strings.getString(R.string.ink_pen_description) else strings.getString(R.string.ink_marker_description)
+            stateDescription = if (element.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)
+            onClick(label = selectionTapLabel(strings, element.id, selected)) { onSelect(element.id) }
             customActions = listOf(
-                CustomAccessibilityAction("左へ移動") { onMove(element.id, -16f, 0f) },
-                CustomAccessibilityAction("右へ移動") { onMove(element.id, 16f, 0f) },
-                CustomAccessibilityAction("上へ移動") { onMove(element.id, 0f, -16f) },
-                CustomAccessibilityAction("下へ移動") { onMove(element.id, 0f, 16f) },
-                CustomAccessibilityAction("削除") { onDelete(element.id) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(element.id, -16f, 0f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(element.id, 16f, 0f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_up)) { onMove(element.id, 0f, -16f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(element.id, 0f, 16f) },
+                CustomAccessibilityAction(strings.getString(R.string.element_delete)) { onDelete(element.id) },
             )
         })
     }

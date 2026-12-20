@@ -18,10 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.thinkcanvas.R
+import com.thinkcanvas.theme.CanvasPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,22 +38,22 @@ fun GuideSheet(saving: () -> Boolean, onStart: () -> Unit, onDismiss: () -> Unit
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(start = 22.dp, end = 22.dp, bottom = 22.dp)) {
-            Text("基本の操作", fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                color = Color(0xFF23211E))
+            Text(stringResource(R.string.guide_title), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                color = CanvasPalette.Ink)
             Spacer(Modifier.height(18.dp))
-            Text("空白をタップ → その場所に書く", fontSize = 14.sp)
+            Text(stringResource(R.string.guide_tap_blank), fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            Text("書いたものを長押し → そのままドラッグ → 動かす。離すとメニュー", fontSize = 14.sp)
+            Text(stringResource(R.string.guide_long_press_element), fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            Text("空白を長押し → そのままドラッグ → 余白を作る。囲みの中なら囲みの中だけ", fontSize = 14.sp)
+            Text(stringResource(R.string.guide_long_press_blank), fontSize = 14.sp)
             Spacer(Modifier.height(16.dp))
-            Text("ペン・図形・囲みは右下の＋から、検索は右上から。この案内はボード一覧の「使い方」でまた見られます",
-                fontSize = 12.sp, color = Color(0xFF8D8882))
+            Text(stringResource(R.string.guide_tools),
+                fontSize = 12.sp, color = CanvasPalette.Muted)
             Spacer(Modifier.height(18.dp))
             Button(onClick = { if (canStart()) onStart() }, enabled = canStart(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF23211E))) {
-                Text("はじめる")
+                colors = ButtonDefaults.buttonColors(containerColor = CanvasPalette.Ink)) {
+                Text(stringResource(R.string.guide_start))
             }
         }
     }

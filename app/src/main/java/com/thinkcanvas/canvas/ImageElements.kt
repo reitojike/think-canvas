@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +34,9 @@ import com.thinkcanvas.image.ImageDecodePolicy
 import com.thinkcanvas.image.ImageResourceKey
 import com.thinkcanvas.image.ImageResources
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalResources
+import com.thinkcanvas.R
+import com.thinkcanvas.theme.CanvasPalette
 
 @Composable
 fun ImageElements(snapshot: BoardSnapshot, viewport: Viewport, projection: SemanticProjection,
@@ -43,6 +45,7 @@ fun ImageElements(snapshot: BoardSnapshot, viewport: Viewport, projection: Seman
                   onMove: (String, Float, Float) -> Boolean, onResize: (String, Float) -> Boolean,
                   onDelete: (String) -> Boolean, onDescribe: (String) -> Boolean,
                   moving: Set<String> = emptySet()) {
+    val strings = LocalResources.current
     val density = LocalDensity.current
     val visible = snapshot.images.filter { image ->
         val (x, y) = viewport.worldToScreen(image.x, image.y)
@@ -68,14 +71,14 @@ fun ImageElements(snapshot: BoardSnapshot, viewport: Viewport, projection: Seman
             val height = image.height * viewport.scale
             val bitmap = keys[image.id]?.let { resources?.bitmap(it) }
             if (bitmap == null) {
-                drawRect(Color(0xFFE9E6E1), Offset(x, y), Size(width, height))
-                drawLine(Color(0xFF8D8882), Offset(x, y), Offset(x + width, y + height))
-                drawLine(Color(0xFF8D8882), Offset(x + width, y), Offset(x, y + height))
+                drawRect(CanvasPalette.ImagePlaceholder, Offset(x, y), Size(width, height))
+                drawLine(CanvasPalette.Muted, Offset(x, y), Offset(x + width, y + height))
+                drawLine(CanvasPalette.Muted, Offset(x + width, y), Offset(x, y + height))
             } else drawContext.canvas.nativeCanvas.drawBitmap(bitmap, null, RectF(x, y, x + width, y + height),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             val pickedUp = image.id in moving
-            if (pickedUp) drawRect(Color(0xFFC54B32).copy(alpha = .06f), Offset(x, y), Size(width, height))
-            if (pickedUp || image.id in selected) drawRect(Color(0xFFC54B32), Offset(x, y), Size(width, height),
+            if (pickedUp) drawRect(CanvasPalette.Vermilion.copy(alpha = .06f), Offset(x, y), Size(width, height))
+            if (pickedUp || image.id in selected) drawRect(CanvasPalette.Vermilion, Offset(x, y), Size(width, height),
                 style = Stroke((if (pickedUp) 2.dp else 1.5.dp).toPx()))
         }
     }
@@ -83,23 +86,23 @@ fun ImageElements(snapshot: BoardSnapshot, viewport: Viewport, projection: Seman
         val (x, y) = viewport.worldToScreen(image.x + image.width / 2f, image.y + image.height / 2f)
         Box(Modifier.offset { IntOffset(x.roundToInt() - 24.dp.roundToPx(), y.roundToInt() - 24.dp.roundToPx()) }
             .size(48.dp).semantics {
-                contentDescription = image.altText.ifBlank { "画像" } +
-                    if (keys[image.id]?.let { resources?.failed(it) } == true) "、読み込めません" else ""
-                stateDescription = if (image.id in selected) "選択中" else "未選択"
+                contentDescription = image.altText.ifBlank { strings.getString(R.string.image_description_fallback) } +
+                    if (keys[image.id]?.let { resources?.failed(it) } == true) strings.getString(R.string.image_load_failed_suffix) else ""
+                stateDescription = if (image.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)
                 if (!enabled) disabled()
                 else {
-                    onClick(label = selectionTapLabel(image.id, selected)) { onSelect(image.id) }
+                    onClick(label = selectionTapLabel(strings, image.id, selected)) { onSelect(image.id) }
                     customActions = listOf(
-                        if (image.id in selected) CustomAccessibilityAction("選択から外す") { onRemove(image.id) }
-                        else CustomAccessibilityAction("選択に追加") { onAdd(image.id) },
-                        CustomAccessibilityAction("左へ移動") { onMove(image.id, -16f, 0f) },
-                        CustomAccessibilityAction("右へ移動") { onMove(image.id, 16f, 0f) },
-                        CustomAccessibilityAction("上へ移動") { onMove(image.id, 0f, -16f) },
-                        CustomAccessibilityAction("下へ移動") { onMove(image.id, 0f, 16f) },
-                        CustomAccessibilityAction("大きくする") { onResize(image.id, 1.2f) },
-                        CustomAccessibilityAction("小さくする") { onResize(image.id, 1f / 1.2f) },
-                        CustomAccessibilityAction("代替テキストを編集") { onDescribe(image.id) },
-                        CustomAccessibilityAction("削除") { onDelete(image.id) },
+                        if (image.id in selected) CustomAccessibilityAction(strings.getString(R.string.canvas_remove_from_selection)) { onRemove(image.id) }
+                        else CustomAccessibilityAction(strings.getString(R.string.canvas_add_to_selection)) { onAdd(image.id) },
+                        CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(image.id, -16f, 0f) },
+                        CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(image.id, 16f, 0f) },
+                        CustomAccessibilityAction(strings.getString(R.string.element_move_up)) { onMove(image.id, 0f, -16f) },
+                        CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(image.id, 0f, 16f) },
+                        CustomAccessibilityAction(strings.getString(R.string.element_enlarge)) { onResize(image.id, 1.2f) },
+                        CustomAccessibilityAction(strings.getString(R.string.element_shrink)) { onResize(image.id, 1f / 1.2f) },
+                        CustomAccessibilityAction(strings.getString(R.string.canvas_edit_alt_text)) { onDescribe(image.id) },
+                        CustomAccessibilityAction(strings.getString(R.string.element_delete)) { onDelete(image.id) },
                     )
                 }
             })
@@ -107,10 +110,10 @@ fun ImageElements(snapshot: BoardSnapshot, viewport: Viewport, projection: Seman
             val (handleX, handleY) = viewport.worldToScreen(image.x + image.width, image.y + image.height)
             Box(Modifier.offset { IntOffset(handleX.roundToInt() - 24.dp.roundToPx(), handleY.roundToInt() - 24.dp.roundToPx()) }
                 .size(48.dp).semantics {
-                    contentDescription = "画像のサイズ変更"
+                    contentDescription = strings.getString(R.string.image_resize_handle)
                     if (!enabled) disabled() else onClick { onResize(image.id, 1.2f) }
                 }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(12.dp).background(Color(0xFFC54B32), CircleShape))
+                Box(Modifier.size(12.dp).background(CanvasPalette.Vermilion, CircleShape))
             }
         }
     }
