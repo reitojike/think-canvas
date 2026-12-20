@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.UUID
+import androidx.compose.ui.res.stringResource
+import com.thinkcanvas.R
 
 internal data class ImageDescriptionDraft(val id: String, val text: String,
     val original: String = text, val sessionId: String = UUID.randomUUID().toString()) {
@@ -23,17 +25,17 @@ internal fun ImageDescriptionDialog(draft: ImageDescriptionDraft, editable: Bool
                                     cancellable: Boolean, completable: Boolean, failed: Boolean,
                                     onChange: (String) -> Unit, onComplete: () -> Unit,
                                     onCancel: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("代替テキストを編集") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.canvas_edit_alt_text)) },
         text = {
             Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                Text("読み上げに使う説明です。空欄でも画像を使えます。")
+                Text(stringResource(R.string.image_description_help))
                 TextField(draft.text, onValueChange = onChange, enabled = editable,
-                    label = { Text("画像の説明") })
-                if (failed) Text("保存できませんでした。再試行してください。")
+                    label = { Text(stringResource(R.string.image_description_label)) })
+                if (failed) Text(stringResource(R.string.image_description_save_failed))
             }
         }, confirmButton = {
-            TextButton(onClick = onComplete, enabled = completable) { Text(if (failed) "再試行" else "完了") }
+            TextButton(onClick = onComplete, enabled = completable) { Text(stringResource(if (failed) R.string.retry else R.string.done)) }
         }, dismissButton = {
-            TextButton(onClick = onCancel, enabled = cancellable) { Text("キャンセル") }
+            TextButton(onClick = onCancel, enabled = cancellable) { Text(stringResource(R.string.dialog_cancel)) }
         })
 }

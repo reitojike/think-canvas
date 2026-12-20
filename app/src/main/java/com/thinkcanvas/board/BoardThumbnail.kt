@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.canvas.InkKind
@@ -33,6 +32,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import com.thinkcanvas.theme.CanvasPalette
 
 @Composable
 fun BoardThumbnail(snapshot: BoardSnapshot, modifier: Modifier = Modifier, images: ImageResources? = null) {
@@ -41,7 +41,7 @@ fun BoardThumbnail(snapshot: BoardSnapshot, modifier: Modifier = Modifier, image
     LaunchedEffect(snapshot.images, images) {
         snapshot.images.forEach { images?.ensure(ImageResourceKey(it.assetId, 256)) }
     }
-    Canvas(modifier.background(Color(0xFFF7F6F4))) {
+    Canvas(modifier.background(CanvasPalette.ThumbnailBackground)) {
         @Suppress("UNUSED_VARIABLE") val frame = revision
         drawBoardThumbnail(drawContext.canvas.nativeCanvas, snapshot, size.width, size.height,
             pixelsPerDp) { assetId -> images?.bitmap(ImageResourceKey(assetId, 256)) }
@@ -150,12 +150,12 @@ internal data class ThumbnailGeometry(
 internal fun drawBoardThumbnail(canvas: AndroidCanvas, snapshot: BoardSnapshot,
                                 width: Float, height: Float, pixelsPerDp: Float = 1f,
                                 image: (String) -> Bitmap? = { null }) {
-        canvas.drawColor(0xFFF7F6F4.toInt())
+        canvas.drawColor(CanvasPalette.THUMBNAIL_BACKGROUND_ARGB)
         val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x8C23211E.toInt(); textSize = 8f * pixelsPerDp; typeface = Typeface.DEFAULT_BOLD
+            color = CanvasPalette.THUMBNAIL_INK_SOFT_ARGB; textSize = 8f * pixelsPerDp; typeface = Typeface.DEFAULT_BOLD
         }
         val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF23211E.toInt(); textSize = 11f * pixelsPerDp; typeface = Typeface.DEFAULT_BOLD
+            color = CanvasPalette.INK_ARGB; textSize = 11f * pixelsPerDp; typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
         var scale = 1f
@@ -175,7 +175,7 @@ internal fun drawBoardThumbnail(canvas: AndroidCanvas, snapshot: BoardSnapshot,
             14f, resolvedRenderedBounds = geometry.boundsById)
         fun drawInk(kind: InkKind) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (kind == InkKind.MARKER) 0x76C54B32 else 0xFF23211E.toInt()
+                color = if (kind == InkKind.MARKER) CanvasPalette.MARKER_ARGB else CanvasPalette.INK_ARGB
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
@@ -205,15 +205,15 @@ internal fun drawBoardThumbnail(canvas: AndroidCanvas, snapshot: BoardSnapshot,
             val bitmap = image(element.assetId)
             if (bitmap != null) canvas.drawBitmap(bitmap, null, rectangle, imagePaint)
             else {
-                imagePaint.color = 0xFFE9E6E1.toInt()
+                imagePaint.color = CanvasPalette.IMAGE_PLACEHOLDER_ARGB
                 canvas.drawRect(rectangle, imagePaint)
             }
         }
         drawInk(InkKind.MARKER)
         val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFBDB8B1.toInt(); style = Paint.Style.STROKE; strokeWidth = pixelsPerDp
+            color = CanvasPalette.THUMBNAIL_SHAPE_OUTLINE_ARGB; style = Paint.Style.STROKE; strokeWidth = pixelsPerDp
         }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x0F23211E; style = Paint.Style.FILL }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasPalette.THUMBNAIL_REGION_FILL_ARGB; style = Paint.Style.FILL }
         snapshot.shapes.filter { projection.visible(it.id) }.forEach { shape ->
             outline.alpha = if (shape.id in projection.outlineShapes) 102 else 255
             val x = left + shape.x * scale
@@ -235,9 +235,9 @@ internal fun drawBoardThumbnail(canvas: AndroidCanvas, snapshot: BoardSnapshot,
             }
         }
         val arrowLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x8C23211E.toInt(); style = Paint.Style.STROKE; strokeWidth = pixelsPerDp
+            color = CanvasPalette.THUMBNAIL_INK_SOFT_ARGB; style = Paint.Style.STROKE; strokeWidth = pixelsPerDp
         }
-        val arrowHead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8C23211E.toInt() }
+        val arrowHead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasPalette.THUMBNAIL_INK_SOFT_ARGB }
         snapshot.arrows.filter { projection.visible(it.id) }.forEach { arrow ->
             val arrowGeometry = geometry.arrowsById[arrow.id] ?: return@forEach
             val from = arrowGeometry.start

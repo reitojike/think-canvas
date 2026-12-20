@@ -1,5 +1,6 @@
 package com.thinkcanvas.board
 
+import com.thinkcanvas.R
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +30,7 @@ internal class GuideViewModel(application: Application) : AndroidViewModel(appli
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state = state.failed(error.message ?: "案内の状態を保存できません")
+                state = state.failed(error.message ?: getApplication<Application>().getString(R.string.guide_save_failed))
             }
         }
     }

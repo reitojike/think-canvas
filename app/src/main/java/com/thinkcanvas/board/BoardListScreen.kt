@@ -48,27 +48,33 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.thinkcanvas.R
 import com.thinkcanvas.data.StoredBoard
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.thinkcanvas.theme.CanvasPalette
 
-private val paper = Color(0xFFFCFCFB)
-private val ink = Color(0xFF23211E)
-private val muted = Color(0xFF8D8882)
-private val vermilion = Color(0xFFC54B32)
+private val paper = CanvasPalette.Paper
+private val ink = CanvasPalette.Ink
+private val muted = CanvasPalette.Muted
+private val vermilion = CanvasPalette.Vermilion
 
-private fun displayName(name: String) = name.ifBlank { "無題のボード" }
+@Composable
+private fun displayName(name: String) = name.ifBlank { stringResource(R.string.board_name) }
 
+@Composable
 private fun editedDate(epochMillis: Long): String {
     val zone = ZoneId.systemDefault()
     val date = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
-    return if (date == LocalDate.now(zone)) "今日"
-    else date.format(DateTimeFormatter.ofPattern("M月d日", Locale.JAPAN))
+    return if (date == LocalDate.now(zone)) stringResource(R.string.board_list_today)
+    else date.format(DateTimeFormatter.ofPattern(
+        stringResource(R.string.board_list_edited_date_pattern), Locale.JAPAN))
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -106,15 +112,15 @@ fun BoardListScreen(
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, top = 14.dp,
                 bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("ボード", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                Text(stringResource(R.string.board_list_title), color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
                 TextButton(onClick = onHelp, modifier = Modifier.height(44.dp)) {
-                    Text("使い方", color = muted, fontSize = 13.sp)
+                    Text(stringResource(R.string.board_list_help), color = muted, fontSize = 13.sp)
                 }
             }
             if (boards.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("ボードはまだありません", color = muted)
+                    Text(stringResource(R.string.board_list_empty), color = muted)
                 }
             } else {
                 LazyVerticalGrid(columns = GridCells.Fixed(2),
@@ -125,39 +131,43 @@ fun BoardListScreen(
                     verticalArrangement = Arrangement.spacedBy(22.dp)) {
                     items(boards, key = { it.details.id }) { board ->
                         val name = displayName(board.details.name)
+                        val edited = editedDate(board.details.updatedAt)
+                        val cardDescription = stringResource(R.string.board_list_card_description, name, edited)
+                        val cardActionsLabel = stringResource(R.string.board_list_card_actions, name)
                         Column(Modifier.fillMaxWidth().combinedClickable(
                             enabled = !externalInteractionBlocked(),
                             onClick = { if (!externalInteractionBlocked()) onOpen(board.details.id) },
                             onLongClick = { if (!externalInteractionBlocked()) selectedId = board.details.id },
                         ).semantics {
-                            contentDescription = "$name、最終編集 ${editedDate(board.details.updatedAt)}"
-                            onLongClick(label = "$name の操作") {
+                            contentDescription = cardDescription
+                            onLongClick(label = cardActionsLabel) {
                                 if (externalInteractionBlocked()) false
                                 else { selectedId = board.details.id; true }
                             }
                         }) {
                             BoardThumbnail(board.snapshot, Modifier.fillMaxWidth().height(132.dp)
-                                .border(1.dp, Color(0xFFEEECE8), RoundedCornerShape(14.dp)), imageResources)
+                                .border(1.dp, CanvasPalette.CardBorder, RoundedCornerShape(14.dp)), imageResources)
                             Spacer(Modifier.height(8.dp))
                             Text(name, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 2.dp))
-                            Text(editedDate(board.details.updatedAt), color = muted, fontSize = 11.sp,
+                            Text(edited, color = muted, fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 2.dp))
                         }
                     }
                     item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
-                        Text("長押しで 名前を変える・複製・削除", color = Color(0xFFB1ACA5),
+                        Text(stringResource(R.string.board_list_long_press_hint), color = CanvasPalette.Hint,
                             fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
         }
+        val newBoardDescription = stringResource(R.string.board_list_new_board)
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)
             .size(58.dp).background(ink, RoundedCornerShape(18.dp))
             .clickable(enabled = !externalInteractionBlocked()) { if (!externalInteractionBlocked()) onCreate() }
-            .semantics { contentDescription = "新しいボード" }, contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = newBoardDescription }, contentAlignment = Alignment.Center) {
             Text("＋", color = paper, fontSize = 26.sp)
         }
     }
@@ -172,7 +182,7 @@ fun BoardListScreen(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     TextField(renameValue, onValueChange = { if (!externalInteractionBlocked()) renameValue = it },
-                        placeholder = { Text("名前（なくてもいい）") }, singleLine = true,
+                        placeholder = { Text(stringResource(R.string.board_rename_placeholder)) }, singleLine = true,
                         modifier = Modifier.weight(1f).height(56.dp))
                     Button(onClick = {
                         if (!externalInteractionBlocked()) {
@@ -180,21 +190,24 @@ fun BoardListScreen(
                             selectedId = null; renaming = false
                         }
                     }, modifier = Modifier.padding(start = 10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ink)) { Text("保存") }
+                        colors = ButtonDefaults.buttonColors(containerColor = ink)) { Text(stringResource(R.string.board_rename_save)) }
                 }
             } else {
-                listOf("名前を変える", "複製", "画像で共有", "削除", "キャンセル").forEach { action ->
-                    Text(action, color = if (action == "削除") vermilion else ink,
+                listOf(R.string.board_action_rename, R.string.board_action_duplicate,
+                    R.string.board_action_share, R.string.board_action_delete,
+                    R.string.board_action_cancel).forEach { action ->
+                    Text(stringResource(action),
+                        color = if (action == R.string.board_action_delete) vermilion else ink,
                         fontSize = 15.sp, modifier = Modifier.fillMaxWidth().height(52.dp)
-                            .clickable(role = if (action == "画像で共有") Role.Button else null) {
+                            .clickable(role = if (action == R.string.board_action_share) Role.Button else null) {
                                 if (!externalInteractionBlocked()) {
                                     when (action) {
-                                        "名前を変える" -> {
+                                        R.string.board_action_rename -> {
                                             renameValue = selected.details.name; renaming = true
                                         }
-                                        "複製" -> { onDuplicate(selected.details.id); selectedId = null }
-                                        "画像で共有" -> { onShare(selected.details.id); selectedId = null }
-                                        "削除" -> { deleteId = selected.details.id; selectedId = null }
+                                        R.string.board_action_duplicate -> { onDuplicate(selected.details.id); selectedId = null }
+                                        R.string.board_action_share -> { onShare(selected.details.id); selectedId = null }
+                                        R.string.board_action_delete -> { deleteId = selected.details.id; selectedId = null }
                                         else -> selectedId = null
                                     }
                                 }
@@ -207,11 +220,11 @@ fun BoardListScreen(
     val deleting = boards.firstOrNull { it.details.id == deleteId }
     if (deleting != null) AlertDialog(
         onDismissRequest = { deleteId = null },
-        title = { Text("ボードを削除") },
-        text = { Text("「${displayName(deleting.details.name)}」を削除しますか？") },
+        title = { Text(stringResource(R.string.board_delete_title)) },
+        text = { Text(stringResource(R.string.board_delete_message, displayName(deleting.details.name))) },
         confirmButton = { TextButton(onClick = {
             if (!externalInteractionBlocked()) { onDelete(deleting.details.id); deleteId = null }
-        }) { Text("削除", color = vermilion) } },
-        dismissButton = { TextButton(onClick = { deleteId = null }) { Text("キャンセル") } },
+        }) { Text(stringResource(R.string.board_delete_confirm), color = vermilion) } },
+        dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.board_delete_cancel)) } },
     )
 }

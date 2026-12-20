@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
+import com.thinkcanvas.R
+import com.thinkcanvas.theme.CanvasPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,7 +46,8 @@ fun ShareSheet(
     onShare: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val ink = Color(0xFF23211E)
+    val ink = CanvasPalette.Ink
+    val previewDescription = stringResource(R.string.share_preview_description, title)
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
         containerColor = Color.White,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
@@ -51,35 +55,38 @@ fun ShareSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("画像で共有", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(title.ifBlank { "無題のボード" }, color = Color(0xFF8D8882), fontSize = 12.sp,
+                Text(stringResource(R.string.share_title), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(title.ifBlank { stringResource(R.string.board_name) }, color = CanvasPalette.Muted, fontSize = 12.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 12.dp))
             }
             Box(Modifier.fillMaxWidth().height(218.dp)
-                .background(Color(0xFFFCFCFB), RoundedCornerShape(12.dp))
-                .border(1.dp, Color(0xFFEEECE8), RoundedCornerShape(12.dp))
-                .semantics { contentDescription = "$title の共有画像プレビュー" },
+                .background(CanvasPalette.Paper, RoundedCornerShape(12.dp))
+                .border(1.dp, CanvasPalette.CardBorder, RoundedCornerShape(12.dp))
+                .semantics { contentDescription = previewDescription },
                 contentAlignment = Alignment.Center) {
                 when {
                     bitmap != null -> Image(bitmap.asImageBitmap(), contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(216.dp))
-                    message != null -> Text(message, color = Color(0xFF8D8882), fontSize = 13.sp)
+                    message != null -> Text(message, color = CanvasPalette.Muted, fontSize = 13.sp)
                     else -> CircularProgressIndicator(color = ink)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Triple("画像を保存", onSave, "画像を端末に保存"),
-                    Triple("コピー", onCopy, "画像をコピー"),
-                    Triple("ほかのアプリ", onShare, "Android の共有メニューを開く"))
+                listOf(Triple(stringResource(R.string.share_save), onSave,
+                    stringResource(R.string.share_save_description)),
+                    Triple(stringResource(R.string.share_copy), onCopy,
+                        stringResource(R.string.share_copy_description)),
+                    Triple(stringResource(R.string.share_other_apps), onShare,
+                        stringResource(R.string.share_other_apps_description)))
                     .forEach { (label, action, description) ->
                         Button(onClick = action, enabled = bitmap != null && !busy,
                             modifier = Modifier.weight(1f).height(48.dp)
                                 .semantics { contentDescription = description },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF3F2EF), contentColor = ink)) {
+                                containerColor = CanvasPalette.Toolbar, contentColor = ink)) {
                             Text(label, fontSize = 12.sp, maxLines = 1)
                         }
                     }

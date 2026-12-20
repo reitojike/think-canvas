@@ -24,14 +24,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import com.thinkcanvas.R
+import com.thinkcanvas.theme.CanvasPalette
 
-enum class SpatialTool(val label: String, val icon: String, @StringRes val labelRes: Int) {
-    NONE("閉じる", "＋", R.string.tool_close),
-    LASSO("まとめて選ぶ", "⌁", R.string.tool_lasso),
-    REGION("囲み", "▢", R.string.tool_region),
-    ARROW("矢印", "↗", R.string.tool_arrow),
-    ELLIPSE("丸", "◯", R.string.tool_ellipse),
-    RECTANGLE("四角", "□", R.string.tool_rectangle),
+enum class SpatialTool(val icon: String, @StringRes val labelRes: Int) {
+    NONE("＋", R.string.tool_close),
+    LASSO("⌁", R.string.tool_lasso),
+    REGION("▢", R.string.tool_region),
+    ARROW("↗", R.string.tool_arrow),
+    ELLIPSE("◯", R.string.tool_ellipse),
+    RECTANGLE("□", R.string.tool_rectangle),
 }
 
 // Palette and launcher are measured separately so the launcher keeps its anchor
@@ -42,18 +43,23 @@ fun SpatialToolPalette(enabled: Boolean, onSelect: (SpatialTool) -> Unit,
                        onInkSelect: (InkKind) -> Unit, onImageAdd: (() -> Unit)?,
                        modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
-        if (onImageAdd != null) ToolRow("画像を追加") {
-            ToolButton("▧", "画像を追加", enabled, onClick = onImageAdd)
+        if (onImageAdd != null) {
+            val imageAddLabel = stringResource(R.string.tool_image_add)
+            ToolRow(imageAddLabel) {
+                ToolButton("▧", imageAddLabel, enabled, onClick = onImageAdd)
+            }
         }
-        ToolRow("ペン") { ToolButton("✎", "ペン", enabled, onClick = { onInkSelect(InkKind.PEN) }) }
-        ToolRow("マーカー") { ToolButton("▰", "マーカー", enabled, onClick = { onInkSelect(InkKind.MARKER) }) }
+        val penLabel = stringResource(R.string.tool_pen)
+        ToolRow(penLabel) { ToolButton("✎", penLabel, enabled, onClick = { onInkSelect(InkKind.PEN) }) }
+        val markerLabel = stringResource(R.string.tool_marker)
+        ToolRow(markerLabel) { ToolButton("▰", markerLabel, enabled, onClick = { onInkSelect(InkKind.MARKER) }) }
         listOf(SpatialTool.LASSO, SpatialTool.REGION, SpatialTool.ARROW,
             SpatialTool.ELLIPSE, SpatialTool.RECTANGLE).forEach { item ->
             val label = stringResource(item.labelRes)
             ToolRow(label) {
                 ToolButton(item.icon, label, enabled,
-                    actionLabel = if (item == SpatialTool.LASSO) "表示範囲をまとめて選択"
-                        else "中央に${label}を作成",
+                    actionLabel = if (item == SpatialTool.LASSO) stringResource(R.string.tool_lasso_action)
+                        else stringResource(R.string.tool_create_at_center, label),
                     onAccessibleAction = { onAccessibleAction(item) }) { onSelect(item) }
             }
         }
@@ -78,7 +84,7 @@ private fun ToolRow(label: String, button: @Composable () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = Color.White, fontSize = 12.sp,
             modifier = Modifier.weight(1f, fill = false)
-                .background(Color(0xFF23211E), RoundedCornerShape(5.dp))
+                .background(CanvasPalette.Ink, RoundedCornerShape(5.dp))
                 .padding(horizontal = 8.dp, vertical = 5.dp))
         button()
     }
@@ -88,20 +94,20 @@ private fun ToolRow(label: String, button: @Composable () -> Unit) {
 private fun ToolButton(icon: String, label: String, enabled: Boolean,
                        dark: Boolean = false, actionLabel: String? = null,
                        onAccessibleAction: (() -> Boolean)? = null, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).background(if (dark) Color(0xFF23211E) else Color.White, CircleShape)
+    Box(Modifier.size(48.dp).background(if (dark) CanvasPalette.Ink else Color.White, CircleShape)
         .clickable(enabled = enabled, onClick = onClick)
         .semantics {
             contentDescription = label
             if (enabled && actionLabel != null && onAccessibleAction != null)
                 customActions = listOf(CustomAccessibilityAction(actionLabel) { onAccessibleAction() })
         }, contentAlignment = Alignment.Center) {
-        Text(icon, fontSize = 23.sp, color = if (dark) Color.White else Color(0xFF23211E))
+        Text(icon, fontSize = 23.sp, color = if (dark) Color.White else CanvasPalette.Ink)
     }
 }
 
 @Composable
 fun Guidance(text: String) {
-    Box(Modifier.background(Color(0xFF23211E), RoundedCornerShape(20.dp))
+    Box(Modifier.background(CanvasPalette.Ink, RoundedCornerShape(20.dp))
         .padding(horizontal = 15.dp, vertical = 9.dp)) {
         Text(text, color = Color.White, fontSize = 12.sp)
     }

@@ -33,6 +33,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import com.thinkcanvas.theme.CanvasPalette
 
 /** 共有プレビューと PNG に共通の描画面。画面 chrome と選択表示は描かない。 */
 object BoardImageRenderer {
@@ -61,7 +62,7 @@ object BoardImageRenderer {
         val bitmap = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(bitmap)
-            canvas.drawColor(0xFFFCFCFB.toInt())
+            canvas.drawColor(CanvasPalette.PAPER_ARGB)
             val scale = plan.pixelsPerWorldUnit
             val transform = Matrix().apply {
                 setValues(floatArrayOf(scale, 0f, -plan.imageBounds.left * scale,
@@ -95,12 +96,12 @@ object BoardImageRenderer {
     }
 
     private fun color(value: TextColor): Int = when (value) {
-        TextColor.INK -> 0xFF23211E.toInt()
-        TextColor.VERMILION -> 0xFFC54B32.toInt()
+        TextColor.INK -> CanvasPalette.INK_ARGB
+        TextColor.VERMILION -> CanvasPalette.VERMILION_ARGB
     }
 
     private fun regionPaint(typography: ExportTypography) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF23211E.toInt()
+        color = CanvasPalette.INK_ARGB
         textSize = typography.regionSize
         typeface = Typeface.DEFAULT
         letterSpacing = typography.regionLetterSpacingEm
@@ -147,7 +148,7 @@ object BoardImageRenderer {
     }
 
     private fun drawRegionLabels(canvas: Canvas, plan: SharePlan) {
-        val paper = Paint().apply { color = 0xFFFCFCFB.toInt() }
+        val paper = Paint().apply { color = CanvasPalette.PAPER_ARGB }
         plan.source.shapes.filter { it.id in plan.includedIds &&
             it.kind == ShapeKind.REGION && it.name.isNotBlank() }.forEach { region ->
             val label = regionPaint(plan.typography)
@@ -161,13 +162,13 @@ object BoardImageRenderer {
 
     private fun drawArrows(canvas: Canvas, plan: SharePlan) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF23211E.toInt()
+            color = CanvasPalette.INK_ARGB
             style = Paint.Style.STROKE
             strokeWidth = DetailedRenderFacts.ARROW_STROKE_DP * plan.typography.pixelsPerDp
             strokeCap = Paint.Cap.ROUND
         }
         val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF23211E.toInt()
+            color = CanvasPalette.INK_ARGB
             style = Paint.Style.FILL
         }
         plan.source.arrows.filter { it.id in plan.includedIds }.forEach { arrow ->
