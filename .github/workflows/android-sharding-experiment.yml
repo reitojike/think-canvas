@@ -1,0 +1,262 @@
+name: Android GMD sharding experiment
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      shard_count:
+        description: 'non-quarantined (275件) の分割数'
+        required: true
+        default: '2'
+        type: choice
+        options:
+          - '2'
+          - '3'
+          - '4'
+      sharding_mode:
+        description: '分割方式（第一候補: runner_args / 代替案: class_partition）'
+        required: true
+        default: 'runner_args'
+        type: choice
+        options:
+          - runner_args
+          - class_partition
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: GMD sharding 計画と receipt 確認
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == true &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        (
+          github.event.action != 'labeled' ||
+          startsWith(github.event.label.name, 'gmd-shards:')
+        )
+      )
+    runs-on: ubuntu-26.04
+    outputs:
+      shard_count: ${{ steps.plan.outputs.shard_count }}
+      sharding_mode: ${{ steps.plan.outputs.sharding_mode }}
+      matrix_json: ${{ steps.plan.outputs.matrix_json }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: non-quarantined receipt を確認
+        run: python3 scripts/check-android-test-suites.py validate --suite non-quarantined --receipt-out "$RUNNER_TEMP/non-quarantined-receipt.json"
+      - name: shard 計画を生成
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          ADDED_LABEL: ${{ github.event.label.name }}
+          PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          INPUT_SHARD_COUNT: ${{ inputs.shard_count }}
+          INPUT_SHARDING_MODE: ${{ inputs.sharding_mode }}
+        run: |
+          set -euo pipefail
+          pr_labels="${PR_LABELS_JSON:-[]}"
+          if [[ "$pr_labels" == "null" || -z "$pr_labels" ]]; then
+            pr_labels="[]"
+          fi
+          python3 scripts/verify-gmd-shards.py plan \
+            --event-name "$EVENT_NAME" \
+            --event-action "${EVENT_ACTION:-}" \
+            --added-label "${ADDED_LABEL:-}" \
+            --pr-labels-json "$pr_labels" \
+            --input-shard-count "${INPUT_SHARD_COUNT:-}" \
+            --input-sharding-mode "${INPUT_SHARDING_MODE:-}" \
+            --plan-out "$RUNNER_TEMP/experiment-plan.json" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: shard 計画を artifact に保存
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-17-gmd-sharding-plan
+          path: |
+            ${{ runner.temp }}/non-quarantined-receipt.json
+            ${{ runner.temp }}/experiment-plan.json
+          if-no-files-found: error
+          retention-days: 14
+
+  shard:
+    name: Android 17 GMD sharding (${{ needs.prepare.outputs.sharding_mode }}) shard ${{ matrix.shard_index }}/${{ needs.prepare.outputs.shard_count }}
+    needs: [prepare]
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix_json) }}
+    env:
+      SHARD_INDEX: ${{ matrix.shard_index }}
+      SHARD_COUNT: ${{ needs.prepare.outputs.shard_count }}
+      SHARDING_MODE: ${{ needs.prepare.outputs.sharding_mode }}
+    steps:
+      - name: job 開始時刻を記録
+        shell: bash
+        run: date -u +%s > "$RUNNER_TEMP/shard-job-started-at"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: non-quarantined receipt を確認
+        run: python3 scripts/check-android-test-suites.py validate --suite non-quarantined --receipt-out "$RUNNER_TEMP/shard-receipt.json"
+      - name: shard 計画を取得
+        uses: actions/download-artifact@v8
+        with:
+          name: android-17-gmd-sharding-plan
+          path: ${{ runner.temp }}/plan
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: エミュレーターの KVM を有効化
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: non-quarantined shard を GMD で実行
+        id: gmd
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -d app/build/outputs/androidTest-results/managedDevice
+          date -u +%s > "$RUNNER_TEMP/shard-started-at"
+          trap 'date -u +%s > "$RUNNER_TEMP/shard-finished-at"' EXIT
+
+          if [[ "$SHARDING_MODE" == "runner_args" ]]; then
+            ./gradlew :app:pixel9Api37DebugAndroidTest --rerun \
+              -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.FlakyTest \
+              "-Pandroid.testInstrumentationRunnerArguments.numShards=$SHARD_COUNT" \
+              "-Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX" \
+              -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --no-daemon
+          elif [[ "$SHARDING_MODE" == "class_partition" ]]; then
+            shard_classes="$(python3 scripts/verify-gmd-shards.py shard-classes \
+              --plan "$RUNNER_TEMP/plan/experiment-plan.json" \
+              --shard-index "$SHARD_INDEX")"
+            test -n "$shard_classes"
+            printf 'shard_index=%s shard_count=%s classes=%s\n' "$SHARD_INDEX" "$SHARD_COUNT" "$shard_classes"
+            ./gradlew :app:pixel9Api37DebugAndroidTest --rerun \
+              -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.FlakyTest \
+              "-Pandroid.testInstrumentationRunnerArguments.class=$shard_classes" \
+              -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --no-daemon
+          else
+            printf 'Unsupported sharding_mode: %s\n' "$SHARDING_MODE" >&2
+            exit 1
+          fi
+      - name: shard 単位の fresh XML と metadata を検査
+        if: ${{ (success() || failure()) && !cancelled() && steps.gmd.outcome != 'skipped' }}
+        shell: bash
+        env:
+          GMD_OUTCOME: ${{ steps.gmd.outcome }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-gmd-shards.py inspect-shard \
+            --shard-index "$SHARD_INDEX" \
+            --shard-count "$SHARD_COUNT" \
+            --sharding-mode "$SHARDING_MODE" \
+            --started-at "$RUNNER_TEMP/shard-started-at" \
+            --finished-at "$RUNNER_TEMP/shard-finished-at" \
+            --job-started-at "$RUNNER_TEMP/shard-job-started-at" \
+            --gmd-outcome "$GMD_OUTCOME" \
+            --metadata-out "$RUNNER_TEMP/shard-metadata.json"
+      - name: shard artifact を単一ディレクトリに集約
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/shard-artifact"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          if [[ -f "$RUNNER_TEMP/shard-receipt.json" ]]; then
+            cp "$RUNNER_TEMP/shard-receipt.json" "$stage/"
+          fi
+          if [[ -f "$RUNNER_TEMP/shard-metadata.json" ]]; then
+            cp "$RUNNER_TEMP/shard-metadata.json" "$stage/"
+          fi
+          if [[ -d app/build/outputs/androidTest-results/managedDevice ]]; then
+            cp -R app/build/outputs/androidTest-results/managedDevice "$stage/xml"
+          fi
+          if [[ -d app/build/reports/androidTests/managedDevice ]]; then
+            cp -R app/build/reports/androidTests/managedDevice "$stage/reports"
+          fi
+      - name: shard の XML と診断結果を保存
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-17-gmd-shard-${{ matrix.shard_index }}-of-${{ needs.prepare.outputs.shard_count }}
+          path: ${{ runner.temp }}/shard-artifact
+          if-no-files-found: warn
+          retention-days: 14
+
+  aggregate:
+    name: Android 17 GMD sharding union 検証 (${{ needs.prepare.outputs.shard_count }} shards, ${{ needs.prepare.outputs.sharding_mode }})
+    needs: [prepare, shard]
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-26.04
+    env:
+      SHARD_COUNT: ${{ needs.prepare.outputs.shard_count }}
+      SHARDING_MODE: ${{ needs.prepare.outputs.sharding_mode }}
+      SHARD_JOB_RESULT: ${{ needs.shard.result }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: artifact 格納先を準備
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/shard-artifacts"
+      - name: 全 shard の結果をダウンロード
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: android-17-gmd-shard-*-of-${{ needs.prepare.outputs.shard_count }}
+          path: ${{ runner.temp }}/shard-artifacts
+          merge-multiple: false
+      - name: shard 横断の exact 275 identity union を検証
+        id: verify_union
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-gmd-shards.py verify-union \
+            --shard-count "$SHARD_COUNT" \
+            --sharding-mode "$SHARDING_MODE" \
+            --artifacts-dir "$RUNNER_TEMP/shard-artifacts" \
+            --expected-sha "$GITHUB_SHA" \
+            --expected-run-id "$GITHUB_RUN_ID" \
+            --expected-run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --shard-job-result "$SHARD_JOB_RESULT" \
+            --verification-out "$RUNNER_TEMP/sharding-union-verification.json" \
+            --summary-out "$RUNNER_TEMP/sharding-union-summary.md"
+      - name: union 集計を Job Summary へ出力
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "$RUNNER_TEMP/sharding-union-summary.md" ]]; then
+            cat "$RUNNER_TEMP/sharding-union-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: union 検証結果を保存
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-17-gmd-sharding-union-${{ needs.prepare.outputs.shard_count }}-shards-${{ needs.prepare.outputs.sharding_mode }}
+          path: |
+            ${{ runner.temp }}/sharding-union-verification.json
+            ${{ runner.temp }}/sharding-union-summary.md
+          if-no-files-found: warn
+          retention-days: 14
