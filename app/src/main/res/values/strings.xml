@@ -82,6 +82,8 @@
     <string name="board_action_share">画像で共有</string>
     <string name="board_action_delete">削除</string>
     <string name="board_action_cancel">キャンセル</string>
+    <string name="board_deleted">ボードを削除しました</string>
+    <string name="board_delete_undo">元に戻す</string>
     <string name="board_delete_title">ボードを削除</string>
     <string name="board_delete_message">「%1$s」を削除しますか？</string>
     <string name="board_delete_confirm">削除</string>
