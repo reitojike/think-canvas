@@ -2580,6 +2580,14 @@ fun CanvasScreen(
                 }
             }
 
+            fun duplicate(ids: Set<String>) {
+                if (saveBlocked()) return
+                cancelBlankTap()
+                if (board.duplicateSelection(ids, renderedGeometry.boundsById)) saveSnapshot()
+                menuTarget = null
+                guidance = null
+            }
+
             if (selectedIds.isNotEmpty() && draft == null && regionNameId == null && imageDraft == null) {
                 Row(Modifier.align(Alignment.TopCenter)
                     .padding(top = if (message == null) 62.dp else 100.dp)
@@ -2590,6 +2598,11 @@ fun CanvasScreen(
                         onDispose { chromeBounds.remove("shareSelection") }
                     }
                     val enabled = !saveBlocked()
+                    if (selectedIds.size > 1) {
+                        EditorOption(stringResource(R.string.menu_duplicate), false, false, enabled) {
+                            duplicate(selectedIds)
+                        }
+                    }
                     Button(onClick = {
                         cancelBlankTap()
                         onShareSelection(selectedIds.toSet())
@@ -2661,6 +2674,9 @@ fun CanvasScreen(
                             writeTracedDraft("existingMenu", Draft(id, element.x, element.y, element.text, element.kind, element.color))
                             menuTarget = null
                         }
+                    }
+                    EditorOption(stringResource(R.string.menu_duplicate), false, false, enabled = !saveBlocked()) {
+                        duplicate(if (id in selectedIds) selectedIds else setOf(id))
                     }
                     EditorOption(stringResource(R.string.menu_delete), false, true, enabled = !saveBlocked()) {
                         if (saveBlocked()) return@EditorOption
