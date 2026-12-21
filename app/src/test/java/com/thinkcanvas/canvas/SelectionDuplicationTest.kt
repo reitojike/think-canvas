@@ -71,4 +71,29 @@ class SelectionDuplicationTest {
         assertEquals(ArrowEnd.Free(124f, 44f), copy.to)
         assertEquals(arrow, board.arrows.first())
     }
+
+    @Test fun regionSelectionAlsoCopiesExplicitlySelectedArrowOutsideRegion() {
+        val region = ShapeElement(kind = ShapeKind.REGION, x = 0f, y = 0f, width = 100f, height = 100f)
+        val inner = ArrowElement(from = ArrowEnd.Free(10f, 20f), to = ArrowEnd.Free(80f, 40f))
+        val outside = inner.copy(id = "outside", from = ArrowEnd.Free(200f, 20f), to = ArrowEnd.Free(300f, 40f))
+        val board = BoardState(initialShapes = listOf(region), initialArrows = listOf(inner, outside))
+        board.duplicateSelection(setOf(region.id, inner.id, outside.id))
+        val copies = board.arrows.drop(2)
+        assertEquals(2, copies.size)
+        assertEquals(listOf(ArrowEnd.Free(34f, 44f), ArrowEnd.Free(224f, 44f)), copies.map { it.from })
+        assertEquals(listOf(ArrowEnd.Free(104f, 64f), ArrowEnd.Free(324f, 64f)), copies.map { it.to })
+        assertEquals(4, board.arrows.map { it.id }.distinct().size)
+    }
+
+    @Test fun copiedDetachedEndMatchesRenderedEndAtCurrentZoomAndDensity() {
+        val arrow = ArrowElement(from = ArrowEnd.Attached(first.id, 1f, .5f), to = ArrowEnd.Free(100f, 20f))
+        val board = BoardState(listOf(first), initialArrows = listOf(arrow))
+        val start = requireNotNull(board.snapshot().arrowRenderGeometry(arrow, scale = .5f, pixelsPerDp = 3f)).start
+        val defaultStart = requireNotNull(board.snapshot().arrowPoints(arrow)).first
+        assertNotEquals(defaultStart, start)
+        board.duplicateSelection(setOf(arrow.id), scale = .5f, pixelsPerDp = 3f)
+        val copy = board.arrows.last()
+        assertEquals(ArrowEnd.Free(start.x + 24f, start.y + 24f), copy.from)
+        assertEquals(ArrowEnd.Free(124f, 44f), copy.to)
+    }
 }

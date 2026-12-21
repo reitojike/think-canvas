@@ -2583,7 +2583,8 @@ fun CanvasScreen(
             fun duplicate(ids: Set<String>) {
                 if (saveBlocked()) return
                 cancelBlankTap()
-                if (board.duplicateSelection(ids, renderedGeometry.boundsById)) saveSnapshot()
+                if (board.duplicateSelection(ids, renderedGeometry.boundsById, viewport.scale,
+                        density.density)) saveSnapshot()
                 menuTarget = null
                 guidance = null
             }
