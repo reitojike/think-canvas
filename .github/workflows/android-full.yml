@@ -36,6 +36,49 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: GMD 実行前の環境を記録
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'census_phase=before_gmd\n'
+          printf 'run_id=%s\nrun_attempt=%s\nworkflow_sha=%s\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+
+          cat /etc/os-release
+          printf 'ImageOS=%s\nImageVersion=%s\n' \
+            "${ImageOS:-UNSET}" "${ImageVersion:-UNSET}"
+          uname -m
+          printf 'ANDROID_HOME=%s\n' "${ANDROID_HOME:?ANDROID_HOME is required}"
+
+          sdkmanager_bin="$(command -v sdkmanager)"
+          avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
+          printf 'sdkmanager=%s\navdmanager=%s\n' \
+            "$sdkmanager_bin" "$avdmanager_bin"
+          "$sdkmanager_bin" --version
+          awk '/^Pkg\.(Revision|Path|Desc)=/' \
+            "${sdkmanager_bin%/*}/../source.properties"
+          "$avdmanager_bin" list device --compact
+
+          printf 'GMD definition from current checkout:\n'
+          sed -n '/create("pixel9Api37") {/,/^[[:space:]]*}/p' \
+            app/build.gradle.kts
+          printf 'Expected baseline: pixel_9 / API 37 / google_apis / x86_64\n'
+
+          for package in \
+            platform-tools \
+            emulator \
+            platforms/android-37.0 \
+            system-images/android-37.0/google_apis/x86_64
+          do
+            properties="${ANDROID_HOME:?}/$package/source.properties"
+            printf '\nSDK package: %s\n' "$package"
+            if [[ -f "$properties" ]]; then
+              awk '/^(Pkg\.(Revision|Path|Desc)|AndroidVersion\.(ApiLevel|ExtensionLevel|IsBaseSdk)|SystemImage\.(Abi|TagId|TagDisplay))=/' \
+                "$properties"
+            else
+              printf 'NOT_INSTALLED_AT_THIS_PHASE\n'
+            fi
+          done
       - name: filterなし full を実行
         id: gmd
         shell: bash
@@ -51,6 +94,28 @@ jobs:
           python3 scripts/check-android-test-suites.py verify-suite --suite full \
             --started-at "$RUNNER_TEMP/android-full-started-at" \
             --verification-out "$RUNNER_TEMP/android-full-verification.json"
+      - name: GMD 実行後の環境を記録
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'census_phase=after_gmd\n'
+
+          for package in \
+            platform-tools \
+            emulator \
+            platforms/android-37.0 \
+            system-images/android-37.0/google_apis/x86_64
+          do
+            properties="${ANDROID_HOME:?}/$package/source.properties"
+            printf '\nSDK package: %s\n' "$package"
+            if [[ -f "$properties" ]]; then
+              awk '/^(Pkg\.(Revision|Path|Desc)|AndroidVersion\.(ApiLevel|ExtensionLevel|IsBaseSdk)|SystemImage\.(Abi|TagId|TagDisplay))=/' \
+                "$properties"
+            else
+              printf 'NOT_INSTALLED_AT_THIS_PHASE\n'
+            fi
+          done
       - name: GMD の診断と検証結果を保存
         if: always()
         uses: actions/upload-artifact@v7
