@@ -19,6 +19,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardDeletionTest {
@@ -55,6 +57,34 @@ class BoardDeletionTest {
         val deletion = launch(start = CoroutineStart.UNDISPATCHED) {
             host.resolveBoardDeletion(42, "削除", "元に戻す") { deleted.add(it) }
         }
+        assertEquals(emptyList<Long>(), deleted)
+        checkNotNull(host.currentSnackbarData).dismiss()
+        deletion.join()
+        assertEquals(listOf(42L), deleted)
+    }
+
+    @Test fun restoredPendingDeletionOfAlreadyDeletedBoardIsCleared() = runBlocking {
+        val deleted = mutableListOf<Long>()
+        val host = SnackbarHostState()
+        val remaining = listOf(StoredBoard(BoardRow(2, "残す", 10), BoardSnapshot()))
+        val deletion = launch(start = CoroutineStart.UNDISPATCHED) {
+            host.resolvePendingBoardDeletion(42, remaining, "削除", "元に戻す") { deleted.add(it) }
+        }
+        assertNull(host.currentSnackbarData)
+        assertTrue(deletion.isCompleted)
+        deletion.join()
+        assertEquals(emptyList<Long>(), deleted)
+    }
+
+    @Test fun restoredPendingDeletionOfExistingBoardResumesSnackbar() = runBlocking {
+        val deleted = mutableListOf<Long>()
+        val host = SnackbarHostState()
+        val target = StoredBoard(BoardRow(42, "消す", 20), BoardSnapshot())
+        val other = StoredBoard(BoardRow(2, "残す", 10), BoardSnapshot())
+        val deletion = launch(start = CoroutineStart.UNDISPATCHED) {
+            host.resolvePendingBoardDeletion(42, listOf(target, other), "削除", "元に戻す") { deleted.add(it) }
+        }
+        assertEquals("元に戻す", checkNotNull(host.currentSnackbarData).visuals.actionLabel)
         assertEquals(emptyList<Long>(), deleted)
         checkNotNull(host.currentSnackbarData).dismiss()
         deletion.join()

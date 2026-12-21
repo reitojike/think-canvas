@@ -154,10 +154,11 @@ fun BoardListScreen(
     val message = stringResource(R.string.board_deleted)
     val undo = stringResource(R.string.board_delete_undo)
     val commit by rememberUpdatedState(onDelete)
+    val currentBoards by rememberUpdatedState(boards)
     fun blocked() = pendingId != null || externalInteractionBlocked()
     LaunchedEffect(pendingId) {
         val id = pendingId ?: return@LaunchedEffect
-        host.resolveBoardDeletion(id, message, undo) { commit(it) }
+        host.resolvePendingBoardDeletion(id, currentBoards, message, undo) { commit(it) }
         pendingId = null
     }
     val available = remember(boards, pendingId) { boards.excludingPendingDeletion(pendingId) }
@@ -315,6 +316,22 @@ fun BoardListScreen(
 
 internal fun List<StoredBoard>.excludingPendingDeletion(id: Long?): List<StoredBoard> =
     if (id == null) this else filterNot { it.details.id == id }
+
+/**
+ * 保存状態から復元した保留中の削除は、対象がまだ一覧にあるときだけ Snackbar を再開する。
+ * バックグラウンド中に期限切れで削除が確定した後にプロセスが復元された場合は、
+ * Snackbar を出さず、同じ ID の削除も再び始めない。
+ */
+internal suspend fun SnackbarHostState.resolvePendingBoardDeletion(
+    id: Long,
+    boards: List<StoredBoard>,
+    message: String,
+    undo: String,
+    commit: (Long) -> Unit,
+) {
+    if (boards.none { it.details.id == id }) return
+    resolveBoardDeletion(id, message, undo, commit)
+}
 
 internal suspend fun SnackbarHostState.resolveBoardDeletion(
     id: Long,
