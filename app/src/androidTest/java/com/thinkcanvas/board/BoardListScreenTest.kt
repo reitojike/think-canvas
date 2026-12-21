@@ -244,6 +244,12 @@ class BoardListScreenTest {
         } finally { scenario.close() }
     }
 
+    private fun dismissDeletion() {
+        awaitText("元に戻す")
+        composeRule.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+            .performSemanticsAction(SemanticsActions.Dismiss)
+    }
+
     @Test fun deletionRequiresConfirmationAndKeepsOtherBoard() {
         seed(listOf(BoardRow(1, "残す", 10), BoardRow(42, "消す", 20)))
         val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
@@ -264,6 +270,16 @@ class BoardListScreenTest {
             composeRule.onNodeWithText("削除").performClick()
             awaitText("「消す」を削除しますか？")
             composeRule.onNodeWithText("削除").performClick()
+            awaitText("元に戻す")
+            composeRule.onNodeWithContentDescription("消す、", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithText("元に戻す").performClick()
+            awaitDescription("消す、", substring = true)
+            composeRule.onNodeWithContentDescription("消す、", substring = true)
+                .performSemanticsAction(SemanticsActions.OnLongClick)
+            composeRule.onNodeWithText("削除").performClick()
+            awaitText("「消す」を削除しますか？")
+            composeRule.onNodeWithText("削除").performClick()
+            dismissDeletion()
             composeRule.waitUntil(5_000) {
                 val database = CanvasDatabase.open(context)
                 try { runBlocking { database.canvasDao().board(42) == null } }
@@ -658,6 +674,7 @@ class BoardListScreenTest {
             try { assertNotNull(runBlocking { beforeConfirmation.canvasDao().board(13) }) }
             finally { beforeConfirmation.close() }
             composeRule.onNodeWithText("削除").performClick()
+            dismissDeletion()
             runBlocking { withTimeout(5_000) { assertEquals(BoardListAction.Delete(13), started.await()) } }
             scenario.recreate()
             assertFalse(vm.start(BoardListAction.Delete(13)))

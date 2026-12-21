@@ -130,6 +130,33 @@ class ImageImportInteractionTest {
             runBlocking { database.canvasDao().shareReceipt(request.requestId) })
     }
 
+    @Test fun undoDeletionKeepsImportedImageAndReceiptThroughCollection() = withBoard {
+        val request = start()
+        completed()
+        val image = rows().single()
+        runBlocking { check(store.rename(1, "画像の取り消し")) }
+        compose.onNodeWithContentDescription("ボード一覧を開く").performClick()
+        fun awaitCard() = compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription("画像の取り消し、", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        awaitCard()
+        compose.onNodeWithContentDescription("画像の取り消し、", substring = true)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText("削除").performClick()
+        compose.onNodeWithText("削除").performClick()
+        compose.onNodeWithText("元に戻す").assertExists()
+        store.setSessionImageRoots("collection-test", emptySet())
+        runBlocking { store.boards() } // Wait for the queued collection before undo.
+        compose.onNodeWithText("元に戻す").performClick()
+        awaitCard()
+        assertEquals(listOf(image), rows())
+        runBlocking {
+            store.withImageAssets(setOf(image.assetId)) { reader -> reader.decode(image.assetId, 256).recycle() }
+            assertEquals(ShareImportReceiptRow(request.requestId, 1, image.id), store.shareReceipt(request.requestId))
+        }
+    }
+
     @Test fun pickerCancellationDoesNotChangeContentHistoryOrSave() = withBoard {
         start(uri = null)
         compose.waitUntil(10_000) { imports.state.phase == ImageImportPhase.IDLE }
@@ -351,6 +378,8 @@ class ImageImportInteractionTest {
             .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText("削除").performClick()
         compose.onNodeWithText("削除").performClick()
+        compose.onNodeWithText("元に戻す").assertExists()
+        compose.mainClock.advanceTimeBy(12_000)
         compose.waitUntil(10_000) { runBlocking { database.canvasDao().board(1) == null } }
         compose.waitUntil(10_000) {
             var idle = false

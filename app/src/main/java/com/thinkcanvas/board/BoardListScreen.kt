@@ -22,6 +22,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -145,14 +149,26 @@ fun BoardListScreen(
     var deleteId by remember { mutableStateOf<Long?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var pendingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val host = remember { SnackbarHostState() }
+    val message = stringResource(R.string.board_deleted)
+    val undo = stringResource(R.string.board_delete_undo)
+    val commit by rememberUpdatedState(onDelete)
+    fun blocked() = pendingId != null || externalInteractionBlocked()
+    LaunchedEffect(pendingId) {
+        val id = pendingId ?: return@LaunchedEffect
+        host.resolveBoardDeletion(id, message, undo) { commit(it) }
+        pendingId = null
+    }
+    val available = remember(boards, pendingId) { boards.excludingPendingDeletion(pendingId) }
     val untitledName = stringResource(R.string.board_name)
-    val visibleBoards = remember(boards, searchOpen, searchQuery, untitledName) {
-        if (searchOpen) boards.searchBoards(searchQuery, untitledName) else boards
+    val visibleBoards = remember(available, searchOpen, searchQuery, untitledName) {
+        if (searchOpen) available.searchBoards(searchQuery, untitledName) else available
     }
     val selected = boards.firstOrNull { it.details.id == selectedId }
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
-    fun importReady(): Boolean = selectedId == null && !renaming && deleteId == null &&
+    fun importReady(): Boolean = pendingId == null && selectedId == null && !renaming && deleteId == null &&
         imeInsets.getBottom(density) == 0
     if (onImportReadiness != null) {
         val latestReadiness = rememberUpdatedState(onImportReadiness)
@@ -167,21 +183,21 @@ fun BoardListScreen(
                 bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.board_list_title), color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
-                if (boards.isNotEmpty() && !searchOpen) {
+                if (available.isNotEmpty() && !searchOpen) {
                     val searchOpenDescription = stringResource(R.string.board_list_search_open)
                     TextButton(onClick = { searchOpen = true }, modifier = Modifier.height(44.dp)
                         .semantics { contentDescription = searchOpenDescription }) {
                         Text(stringResource(R.string.board_list_search), color = muted, fontSize = 13.sp)
                     }
                 }
-                TextButton(onClick = onHelp, modifier = Modifier.height(44.dp)) {
+                TextButton(enabled = pendingId == null, onClick = onHelp, modifier = Modifier.height(44.dp)) {
                     Text(stringResource(R.string.board_list_help), color = muted, fontSize = 13.sp)
                 }
             }
-            if (boards.isNotEmpty() && searchOpen) BoardSearchField(searchQuery, visibleBoards.size,
+            if (available.isNotEmpty() && searchOpen) BoardSearchField(searchQuery, visibleBoards.size,
                 onQueryChange = { searchQuery = it },
                 onClose = { searchOpen = false; searchQuery = "" })
-            if (boards.isEmpty()) {
+            if (available.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.board_list_empty), color = muted)
                 }
@@ -202,13 +218,13 @@ fun BoardListScreen(
                         val cardDescription = stringResource(R.string.board_list_card_description, name, edited)
                         val cardActionsLabel = stringResource(R.string.board_list_card_actions, name)
                         Column(Modifier.fillMaxWidth().combinedClickable(
-                            enabled = !externalInteractionBlocked(),
-                            onClick = { if (!externalInteractionBlocked()) onOpen(board.details.id) },
-                            onLongClick = { if (!externalInteractionBlocked()) selectedId = board.details.id },
+                            enabled = !blocked(),
+                            onClick = { if (!blocked()) onOpen(board.details.id) },
+                            onLongClick = { if (!blocked()) selectedId = board.details.id },
                         ).semantics {
                             contentDescription = cardDescription
                             onLongClick(label = cardActionsLabel) {
-                                if (externalInteractionBlocked()) false
+                                if (blocked()) false
                                 else { selectedId = board.details.id; true }
                             }
                         }) {
@@ -230,10 +246,11 @@ fun BoardListScreen(
                 }
             }
         }
+        SnackbarHost(host, Modifier.align(Alignment.BottomCenter).padding(bottom = 82.dp))
         val newBoardDescription = stringResource(R.string.board_list_new_board)
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)
             .size(58.dp).background(ink, RoundedCornerShape(18.dp))
-            .clickable(enabled = !externalInteractionBlocked()) { if (!externalInteractionBlocked()) onCreate() }
+            .clickable(enabled = !blocked()) { if (!blocked()) onCreate() }
             .semantics { contentDescription = newBoardDescription }, contentAlignment = Alignment.Center) {
             Text("＋", color = paper, fontSize = 26.sp)
         }
@@ -248,11 +265,11 @@ fun BoardListScreen(
             if (renaming) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    TextField(renameValue, onValueChange = { if (!externalInteractionBlocked()) renameValue = it },
+                    TextField(renameValue, onValueChange = { if (!blocked()) renameValue = it },
                         placeholder = { Text(stringResource(R.string.board_rename_placeholder)) }, singleLine = true,
                         modifier = Modifier.weight(1f).height(56.dp))
                     Button(onClick = {
-                        if (!externalInteractionBlocked()) {
+                        if (!blocked()) {
                             onRename(selected.details.id, renameValue.trim())
                             selectedId = null; renaming = false
                         }
@@ -267,7 +284,7 @@ fun BoardListScreen(
                         color = if (action == R.string.board_action_delete) vermilion else ink,
                         fontSize = 15.sp, modifier = Modifier.fillMaxWidth().height(52.dp)
                             .clickable(role = if (action == R.string.board_action_share) Role.Button else null) {
-                                if (!externalInteractionBlocked()) {
+                                if (!blocked()) {
                                     when (action) {
                                         R.string.board_action_rename -> {
                                             renameValue = selected.details.name; renaming = true
@@ -290,8 +307,21 @@ fun BoardListScreen(
         title = { Text(stringResource(R.string.board_delete_title)) },
         text = { Text(stringResource(R.string.board_delete_message, displayName(deleting.details.name))) },
         confirmButton = { TextButton(onClick = {
-            if (!externalInteractionBlocked()) { onDelete(deleting.details.id); deleteId = null }
+            if (!blocked()) { pendingId = deleting.details.id; deleteId = null }
         }) { Text(stringResource(R.string.board_delete_confirm), color = vermilion) } },
         dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.board_delete_cancel)) } },
     )
+}
+
+internal fun List<StoredBoard>.excludingPendingDeletion(id: Long?): List<StoredBoard> =
+    if (id == null) this else filterNot { it.details.id == id }
+
+internal suspend fun SnackbarHostState.resolveBoardDeletion(
+    id: Long,
+    message: String,
+    undo: String,
+    commit: (Long) -> Unit,
+) {
+    val result = showSnackbar(message, undo, withDismissAction = true, duration = SnackbarDuration.Long)
+    if (result == SnackbarResult.Dismissed) commit(id)
 }
