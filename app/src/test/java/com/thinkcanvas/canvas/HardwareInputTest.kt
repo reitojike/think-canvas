@@ -157,7 +157,7 @@ class HardwareInputTest {
         val back = { CanvasKeyCommand.Back }
         assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, 0, back) { run += it })
         // Esc を押し続けても、ツール終了・選択解除・一覧への移動を1回の押下で重ねて進めない。
-        repeat(5) { assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, it + 1, back) { run += it }) }
+        repeat(5) { i -> assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, i + 1, back) { run += it }) }
         assertTrue(presses.up(KeyEvent.KEYCODE_ESCAPE))
         assertEquals(listOf<CanvasKeyCommand>(CanvasKeyCommand.Back), run)
         // 離したあとの次の押下は新しい1回として実行する。
@@ -186,7 +186,8 @@ class HardwareInputTest {
         val noSelection = { canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas.copy(hasSelection = false)) }
         assertTrue(!presses.down(KeyEvent.KEYCODE_DPAD_UP, 0, noSelection) { runs++ })
         // 押下の途中で割り当てが生じても、リピートでは実行しない。
-        assertTrue(!presses.down(KeyEvent.KEYCODE_DPAD_UP, 1, { canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas) }) { runs++ })
+        val assigned = { canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas) }
+        assertTrue(!presses.down(KeyEvent.KEYCODE_DPAD_UP, 1, assigned) { runs++ })
         assertTrue(!presses.up(KeyEvent.KEYCODE_DPAD_UP))
         assertEquals(0, runs)
     }
@@ -219,7 +220,7 @@ class HardwareInputTest {
         val history = wheelHistory()
         val start = history.focus()!!
         val wheel = WheelViewportNavigation()
-        repeat(4) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, 1f, ctrl = false), 48f, 64f) } }
+        repeat(4) { _ -> wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, 1f, ctrl = false), 48f, 64f) } }
         assertTrue(history.canBack)
         history.viewportState.value = history.back()!!
         assertNear(start, history.focus()!!)
@@ -231,7 +232,7 @@ class HardwareInputTest {
         val start = history.focus()!!
         val wheel = WheelViewportNavigation()
         // タッチパッドの小数の scrollDelta。1回分（0.64px）は近似一致の閾値（2dp）未満だが、合計は 64px。
-        repeat(100) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
+        repeat(100) { _ -> wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
         assertEquals(-64f, history.viewportState.value.panY, 1e-2f)
         assertTrue(history.canBack)
         history.viewportState.value = history.back()!!
@@ -243,7 +244,7 @@ class HardwareInputTest {
         val history = wheelHistory()
         val wheel = WheelViewportNavigation()
         // 1回分は倍率の近似一致（1%）未満の変化。
-        repeat(30) { wheel.apply(history) { it.wheel(WheelInput(200f, 100f, 0f, -.05f, ctrl = true), 48f, 64f) } }
+        repeat(30) { _ -> wheel.apply(history) { it.wheel(WheelInput(200f, 100f, 0f, -.05f, ctrl = true), 48f, 64f) } }
         assertTrue(history.viewportState.value.scale > 1.1f)
         assertTrue(history.canBack)
         assertEquals(1f, history.back()!!.scale, 1e-5f)
@@ -252,13 +253,13 @@ class HardwareInputTest {
     @Test fun otherViewportMoveStartsANewWheelSegment() {
         val history = wheelHistory()
         val wheel = WheelViewportNavigation()
-        repeat(100) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
+        repeat(100) { _ -> wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
         // ほかの経路（タッチのパンなど）の視点移動を挟む。
         val beforePan = history.focus()
         history.viewportState.value = history.viewportState.value.pan(0f, -300f)
         history.record(beforePan)
         val afterPan = history.focus()!!
-        repeat(100) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
+        repeat(100) { _ -> wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
         // 後の回転の区間はパン後の位置から始まり、パンの区間を上書きしない。
         history.viewportState.value = history.back()!!
         assertNear(afterPan, history.focus()!!)
