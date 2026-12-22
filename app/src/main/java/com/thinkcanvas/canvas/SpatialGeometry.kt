@@ -203,7 +203,7 @@ fun BoardSnapshot.lassoSelection(vertices: List<WorldPoint>,
     return selected
 }
 
-fun BoardSnapshot.translatedSelection(ids: Set<String>, dx: Float, dy: Float): BoardSnapshot {
+internal fun BoardSnapshot.withRegionContents(ids: Set<String>): Set<String> {
     val moved = ids.toMutableSet()
     var expanded: Boolean
     do {
@@ -218,6 +218,11 @@ fun BoardSnapshot.translatedSelection(ids: Set<String>, dx: Float, dy: Float): B
         }
         expanded = moved.size != previousSize
     } while (expanded)
+    return moved
+}
+
+fun BoardSnapshot.translatedSelection(ids: Set<String>, dx: Float, dy: Float): BoardSnapshot {
+    val moved = withRegionContents(ids)
     fun ArrowEnd.shift(): ArrowEnd = if (this is ArrowEnd.Free) copy(x = x + dx, y = y + dy) else this
     return BoardSnapshot(
         texts = texts.map { if (it.id in moved) it.copy(x = it.x + dx, y = it.y + dy) else it },
