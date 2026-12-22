@@ -54,7 +54,8 @@ class HardwareInputTest {
         val typing = canvas.copy(textInputActive = true)
         listOf(KeyEvent.KEYCODE_Z to ctrl, KeyEvent.KEYCODE_Z to ctrlShift, KeyEvent.KEYCODE_F to ctrl,
             KeyEvent.KEYCODE_ESCAPE to none, KeyEvent.KEYCODE_DPAD_LEFT to none,
-            KeyEvent.KEYCODE_DPAD_RIGHT to none).forEach { (key, modifiers) ->
+            KeyEvent.KEYCODE_DPAD_RIGHT to none, KeyEvent.KEYCODE_DEL to none,
+            KeyEvent.KEYCODE_FORWARD_DEL to none).forEach { (key, modifiers) ->
             assertNull("$key", canvasKeyCommand(key, modifiers, typing))
         }
     }
@@ -79,6 +80,46 @@ class HardwareInputTest {
         assertTrue(board.undo())
         assertEquals(listOf(first, second, other), board.elements)
         assertEquals(listOf(shape), board.shapes)
+    }
+
+    @Test fun backspaceAndDeleteDeleteSelectionWhenCanvasHasFocus() {
+        assertEquals(CanvasKeyCommand.DeleteSelection, canvasKeyCommand(KeyEvent.KEYCODE_DEL, none, canvas))
+        assertEquals(CanvasKeyCommand.DeleteSelection, canvasKeyCommand(KeyEvent.KEYCODE_FORWARD_DEL, none, canvas))
+    }
+
+    @Test fun deleteIsNotAssignedWithoutSelectionOrCanvasFocus() {
+        listOf(KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL).forEach { key ->
+            assertNull("$key", canvasKeyCommand(key, none, canvas.copy(hasSelection = false)))
+            // ボタンなどにフォーカスがある間は、選択中の要素を消さない。
+            assertNull("$key", canvasKeyCommand(key, none, canvas.copy(canvasFocused = false)))
+        }
+    }
+
+    @Test fun deleteWithModifiersIsNotAssigned() {
+        listOf(KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL).forEach { key ->
+            listOf(CanvasKeyModifiers(shift = true), ctrl, ctrlShift, CanvasKeyModifiers(alt = true),
+                CanvasKeyModifiers(meta = true)).forEach { modifiers ->
+                assertNull("$key $modifiers", canvasKeyCommand(key, modifiers, canvas))
+            }
+        }
+    }
+
+    @Test fun deleteRemovesWholeSelectionAndUndoesInOneStep() {
+        val first = TextElement(id = "a", text = "一", x = 10f, y = 20f)
+        val other = TextElement(id = "c", text = "三", x = 300f, y = 20f)
+        val shape = ShapeElement(id = "s", kind = ShapeKind.RECTANGLE, x = 0f, y = 100f, width = 50f, height = 40f)
+        val board = BoardState(listOf(first, other), listOf(shape))
+        val before = board.snapshot()
+        val selection = setOf("a", "s")
+        assertEquals(CanvasKeyCommand.DeleteSelection, canvasKeyCommand(KeyEvent.KEYCODE_FORWARD_DEL, none, canvas))
+        assertTrue(board.delete(selection))
+        // 選択外の要素は残る。
+        assertEquals(listOf(other), board.elements)
+        assertTrue(board.shapes.isEmpty())
+        // 1回の押下は1つの Undo 単位で、選択全体が戻る。
+        assertTrue(board.undo())
+        assertEquals(before, board.snapshot())
+        assertTrue(!board.canUndo)
     }
 
     @Test fun plainWheelPansInScrollDirectionWithoutChangingScale() {

@@ -44,6 +44,8 @@ sealed interface CanvasKeyCommand {
     data object OpenSearch : CanvasKeyCommand
     data object Back : CanvasKeyCommand
     data class Nudge(val dx: Float, val dy: Float) : CanvasKeyCommand
+    /** 選択全体を、長押しメニューと支援技術の「削除」と同じ経路で削除する（確認なし、Undo で戻す）。 */
+    data object DeleteSelection : CanvasKeyCommand
 }
 
 /** 押下時の修飾キー。 */
@@ -75,10 +77,17 @@ fun canvasKeyCommand(keyCode: Int, modifiers: CanvasKeyModifiers, context: Canva
         modifiers.ctrl -> controlCommand(keyCode, modifiers.shift)
         modifiers.shift -> null
         keyCode == AndroidKeyEvent.KEYCODE_ESCAPE -> CanvasKeyCommand.Back
-        // 子要素にフォーカスがある間の矢印キーはフォーカス移動に残す。
-        context.canvasFocused && context.hasSelection -> nudgeCommand(keyCode)
+        // 選択への操作（矢印・Delete）は、キャンバス自身にフォーカスがある間だけ受ける。
+        // 子要素にフォーカスがある間の矢印キーはフォーカス移動に残し、削除も行わない。
+        context.canvasFocused && context.hasSelection -> selectionCommand(keyCode)
         else -> null
     }
+
+private fun selectionCommand(keyCode: Int): CanvasKeyCommand? = when (keyCode) {
+    // Android は PC キーボードの Backspace を KEYCODE_DEL、Delete を KEYCODE_FORWARD_DEL として届ける。
+    AndroidKeyEvent.KEYCODE_DEL, AndroidKeyEvent.KEYCODE_FORWARD_DEL -> CanvasKeyCommand.DeleteSelection
+    else -> nudgeCommand(keyCode)
+}
 
 private fun controlCommand(keyCode: Int, shift: Boolean): CanvasKeyCommand? = when (keyCode) {
     AndroidKeyEvent.KEYCODE_Z -> if (shift) CanvasKeyCommand.Redo else CanvasKeyCommand.Undo

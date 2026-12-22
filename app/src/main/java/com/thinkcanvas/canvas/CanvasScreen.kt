@@ -1341,6 +1341,9 @@ fun CanvasScreen(
             CanvasKeyCommand.OpenSearch -> openSearch()
             CanvasKeyCommand.Back -> stepBack()
             is CanvasKeyCommand.Nudge -> if (pointerIdle()) nudgeIds(selectedIds, command.dx, command.dy)
+            CanvasKeyCommand.DeleteSelection -> if (pointerIdle() && !saveBlocked() && board.delete(selectedIds)) {
+                saveSnapshot(); selectedIds = emptySet(); selectedId = null; menuTarget = null
+            }
         }
     }
 
