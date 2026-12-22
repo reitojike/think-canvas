@@ -254,6 +254,7 @@
       "com.thinkcanvas.image.ImageImportInteractionTest#pickerCancellationDoesNotChangeContentHistoryOrSave",
       "com.thinkcanvas.image.ImageImportInteractionTest#restoredCompletedReceiptAfterUndoDoesNotReapplyAcceptedPatch",
       "com.thinkcanvas.image.ImageImportInteractionTest#restoredImportWithDeletedDestinationRetiresCheckpointAndAllowsAnotherImport",
+      "com.thinkcanvas.image.ImageImportInteractionTest#undoDeletionKeepsImportedImageAndReceiptThroughCollection",
       "com.thinkcanvas.image.ImageRenderingTest#corruptPixelPayloadIsRejectedEvenWhenHeaderDimensionsAndChunksAreReadable",
       "com.thinkcanvas.image.ImageRenderingTest#splitIdatEmptyChunksAndTrailingPaddingPreserveImportedPixels",
       "com.thinkcanvas.image.ImageRenderingTest#transparentImageAppearsInBoardSelectionAndThumbnailWithoutExtraCaption",

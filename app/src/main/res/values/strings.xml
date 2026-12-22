@@ -66,6 +66,7 @@
     <string name="board_list_empty">ボードはまだありません</string>
     <string name="board_list_today">今日</string>
     <string name="board_list_edited_date_pattern">M月d日</string>
+    <string name="board_list_edited_date_with_year_pattern">yyyy年M月d日</string>
     <string name="board_list_card_description">%1$s、最終編集 %2$s</string>
     <string name="board_list_card_actions">%1$s の操作</string>
     <string name="board_list_long_press_hint">長押しで 名前を変える・複製・削除</string>
