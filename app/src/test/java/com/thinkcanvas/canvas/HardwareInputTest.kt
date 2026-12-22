@@ -151,6 +151,132 @@ class HardwareInputTest {
         assertEquals(.15f, far.scale)
     }
 
+    @Test fun keyRepeatDoesNotRunTheCommandAgainAndIsConsumedUntilKeyUp() {
+        val presses = CanvasKeyPresses()
+        val run = mutableListOf<CanvasKeyCommand>()
+        val back = { CanvasKeyCommand.Back }
+        assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, 0, back) { run += it })
+        // Esc を押し続けても、ツール終了・選択解除・一覧への移動を1回の押下で重ねて進めない。
+        repeat(5) { assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, it + 1, back) { run += it }) }
+        assertTrue(presses.up(KeyEvent.KEYCODE_ESCAPE))
+        assertEquals(listOf<CanvasKeyCommand>(CanvasKeyCommand.Back), run)
+        // 離したあとの次の押下は新しい1回として実行する。
+        assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, 0, back) { run += it })
+        assertEquals(2, run.size)
+    }
+
+    @Test fun heldArrowNudgesOnceSoOnePressStaysOneUndoUnit() {
+        val presses = CanvasKeyPresses()
+        val board = BoardState(listOf(TextElement(id = "a", text = "一", x = 10f, y = 20f)))
+        val resolve = { canvasKeyCommand(KeyEvent.KEYCODE_DPAD_RIGHT, none, canvas) }
+        val nudge = { command: CanvasKeyCommand ->
+            command as CanvasKeyCommand.Nudge
+            assertTrue(board.moveSelection(setOf("a"), command.dx, command.dy))
+        }
+        (0..10).forEach { assertTrue(presses.down(KeyEvent.KEYCODE_DPAD_RIGHT, it, resolve, nudge)) }
+        assertTrue(presses.up(KeyEvent.KEYCODE_DPAD_RIGHT))
+        assertEquals(26f, board.elements.single().x)
+        assertTrue(board.undo())
+        assertTrue(!board.canUndo)
+    }
+
+    @Test fun unassignedPressAndItsRepeatAndKeyUpAreLeftToTheSystem() {
+        val presses = CanvasKeyPresses()
+        var runs = 0
+        val noSelection = { canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas.copy(hasSelection = false)) }
+        assertTrue(!presses.down(KeyEvent.KEYCODE_DPAD_UP, 0, noSelection) { runs++ })
+        // 押下の途中で割り当てが生じても、リピートでは実行しない。
+        assertTrue(!presses.down(KeyEvent.KEYCODE_DPAD_UP, 1, { canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas) }) { runs++ })
+        assertTrue(!presses.up(KeyEvent.KEYCODE_DPAD_UP))
+        assertEquals(0, runs)
+    }
+
+    @Test fun pressWhoseKeyUpWasMissedDoesNotBlockTheNextPress() {
+        val presses = CanvasKeyPresses()
+        var runs = 0
+        val back = { CanvasKeyCommand.Back }
+        assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, 0, back) { runs++ })
+        // KeyUp が届かないまま次の最初の押下が来ても、新しい1回として実行する。
+        assertTrue(presses.down(KeyEvent.KEYCODE_ESCAPE, 0, back) { runs++ })
+        assertEquals(2, runs)
+    }
+
+    @Test fun wheelEventsBeforeRecompositionAccumulateOnTheCurrentViewport() {
+        val history = wheelHistory()
+        val wheel = WheelViewportNavigation()
+        val down = WheelInput(200f, 100f, 0f, 1f, ctrl = false)
+        // 再コンポーズを挟まずに続けて届いた2目盛りは、どちらも反映される。
+        wheel.apply(history) { it.wheel(down, 48f, 64f) }
+        wheel.apply(history) { it.wheel(down, 48f, 64f) }
+        assertEquals(Viewport(1f, 0f, -128f), history.viewportState.value)
+        val zoom = WheelInput(200f, 100f, 0f, -1f, ctrl = true)
+        wheel.apply(history) { it.wheel(zoom, 48f, 64f) }
+        wheel.apply(history) { it.wheel(zoom, 48f, 64f) }
+        assertEquals(1.21f, history.viewportState.value.scale, 1e-5f)
+    }
+
+    @Test fun continuousWheelIsOneHistoryStep() {
+        val history = wheelHistory()
+        val start = history.focus()!!
+        val wheel = WheelViewportNavigation()
+        repeat(4) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, 1f, ctrl = false), 48f, 64f) } }
+        assertTrue(history.canBack)
+        history.viewportState.value = history.back()!!
+        assertNear(start, history.focus()!!)
+        assertTrue(!history.canBack)
+    }
+
+    @Test fun smallWheelDeltasKeepTheStartAndRecordTheAccumulatedMove() {
+        val history = wheelHistory()
+        val start = history.focus()!!
+        val wheel = WheelViewportNavigation()
+        // タッチパッドの小数の scrollDelta。1回分（0.64px）は近似一致の閾値（2dp）未満だが、合計は 64px。
+        repeat(100) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
+        assertEquals(-64f, history.viewportState.value.panY, 1e-2f)
+        assertTrue(history.canBack)
+        history.viewportState.value = history.back()!!
+        assertNear(start, history.focus()!!)
+        assertTrue(!history.canBack)
+    }
+
+    @Test fun smallZoomDeltasKeepTheStartAndRecordTheAccumulatedZoom() {
+        val history = wheelHistory()
+        val wheel = WheelViewportNavigation()
+        // 1回分は倍率の近似一致（1%）未満の変化。
+        repeat(30) { wheel.apply(history) { it.wheel(WheelInput(200f, 100f, 0f, -.05f, ctrl = true), 48f, 64f) } }
+        assertTrue(history.viewportState.value.scale > 1.1f)
+        assertTrue(history.canBack)
+        assertEquals(1f, history.back()!!.scale, 1e-5f)
+    }
+
+    @Test fun otherViewportMoveStartsANewWheelSegment() {
+        val history = wheelHistory()
+        val wheel = WheelViewportNavigation()
+        repeat(100) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
+        // ほかの経路（タッチのパンなど）の視点移動を挟む。
+        val beforePan = history.focus()
+        history.viewportState.value = history.viewportState.value.pan(0f, -300f)
+        history.record(beforePan)
+        val afterPan = history.focus()!!
+        repeat(100) { wheel.apply(history) { it.wheel(WheelInput(0f, 0f, 0f, .01f, ctrl = false), 48f, 64f) } }
+        // 後の回転の区間はパン後の位置から始まり、パンの区間を上書きしない。
+        history.viewportState.value = history.back()!!
+        assertNear(afterPan, history.focus()!!)
+        history.viewportState.value = history.back()!!
+        assertNear(beforePan!!, history.focus()!!)
+    }
+
+    private fun assertNear(expected: ViewportFocus, actual: ViewportFocus) {
+        assertEquals(expected.centerX, actual.centerX, 1e-3f)
+        assertEquals(expected.centerY, actual.centerY, 1e-3f)
+        assertEquals(expected.scale, actual.scale, 1e-5f)
+    }
+
+    private fun wheelHistory() = ViewportHistory().also {
+        it.resize(400f, 200f, density = 1f)
+        it.initialize(Viewport())
+    }
+
     @Test fun wheelChangesOnlyTheViewNotSavedWorldCoordinates() {
         val text = TextElement(id = "t", text = "配置", x = 12f, y = 34f)
         val board = BoardState(listOf(text))

@@ -1358,10 +1358,11 @@ fun CanvasScreen(
         stopViewportAnimation()
         pendingHistoryFocus = null
         cancelBlankTap()
-        val origin = navigation.focus()
-        viewport = latestViewport.value.wheel(input, hardwareInput.pixelsPerScrollX, hardwareInput.pixelsPerScrollY)
-        // 連続した回転は、ほかの視点移動が入るまで表示履歴の一段階にまとめる。
-        navigation.record(origin, hardwareInput.wheelHistoryGroup)
+        // 再コンポーズ前に続けて届いた回転も、navigation の現在値へ累積する。連続した回転は、
+        // ほかの視点移動が入るまで表示履歴の一段階にまとめる。
+        hardwareInput.wheelNavigation.apply(navigation) {
+            it.wheel(input, hardwareInput.pixelsPerScrollX, hardwareInput.pixelsPerScrollY)
+        }
         return true
     }
 

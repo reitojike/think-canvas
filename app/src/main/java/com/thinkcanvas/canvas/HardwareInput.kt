@@ -127,6 +127,54 @@ fun Viewport.wheel(input: WheelInput, pixelsPerScrollX: Float, pixelsPerScrollY:
 }
 
 /**
+ * キーを押してから離すまでを1回の押下として扱う（FR-016 の「1 回の押下を 1 つの Undo 単位」）。
+ *
+ * 押し続けたときのリピートの KeyDown（repeatCount > 0）ではコマンドを再実行せず、処理済みの押下なら
+ * 離すまで消費だけする。離す操作も消費し、system の代替キー（Esc → Back）を重ねない。
+ */
+class CanvasKeyPresses {
+    private val consumedKeys = mutableSetOf<Int>()
+
+    /** KeyDown を受ける。最初の押下で [resolve] が割り当てを返したときだけ [run] を呼ぶ。消費したら true。 */
+    fun down(code: Int, repeatCount: Int, resolve: () -> CanvasKeyCommand?, run: (CanvasKeyCommand) -> Unit): Boolean {
+        if (repeatCount > 0) return code in consumedKeys
+        // 離す操作を受け取れなかった前回の押下（フォーカス移動など）は、新しい押下で置き換える。
+        consumedKeys.remove(code)
+        val command = resolve() ?: return false
+        consumedKeys.add(code)
+        run(command)
+        return true
+    }
+
+    /** KeyUp を受ける。処理済みの押下に対応する離す操作なら消費する。 */
+    fun up(code: Int): Boolean = consumedKeys.remove(code)
+}
+
+/**
+ * ホイールの回転を、書き込み先と同じ視点状態の現在値へ累積し、連続した回転を視点履歴の一段階にまとめる。
+ *
+ * 1回分の回転が視点履歴の近似一致の閾値より小さくても、回転の開始点を保持し、開始点からの累積変位で
+ * 履歴を判定する。ほかの経路で視点が変わったら、次の回転を新しい区間の開始とする。
+ */
+class WheelViewportNavigation {
+    private var history: ViewportHistory? = null
+    private var origin: ViewportFocus? = null
+    private var applied: Viewport? = null
+
+    fun apply(history: ViewportHistory, transform: (Viewport) -> Viewport) {
+        val current = history.viewportState.value
+        if (history !== this.history || current != applied || origin == null) {
+            this.history = history
+            origin = history.focus()
+        }
+        val next = transform(current)
+        history.viewportState.value = next
+        applied = next
+        history.record(origin, this)
+    }
+}
+
+/**
  * キャンバスがハードウェアキーボードとホイールを受けるための状態。CanvasScreen の本体を増やさないよう、
  * フォーカスと押下中のキーの記録をここに置く。
  */
@@ -134,22 +182,23 @@ fun Viewport.wheel(input: WheelInput, pixelsPerScrollX: Float, pixelsPerScrollY:
 class CanvasHardwareInput(context: Context) {
     val focusRequester = FocusRequester()
     var canvasFocused by mutableStateOf(false)
-    /** 連続した回転を視点履歴の一段階にまとめるための group。 */
-    val wheelHistoryGroup = Any()
+    val wheelNavigation = WheelViewportNavigation()
     private val configuration = ViewConfiguration.get(context)
     val pixelsPerScrollX: Float get() = configuration.scaledHorizontalScrollFactor
     val pixelsPerScrollY: Float get() = configuration.scaledVerticalScrollFactor
-    private val consumedKeys = mutableSetOf<Int>()
+    private val presses = CanvasKeyPresses()
 
-    /** 割り当てがあるキーの押下で [run] を呼ぶ。処理した押下に対応する離す操作も消費する。 */
+    /** 割り当てがあるキーの最初の押下で [run] を呼ぶ。処理した押下のリピートと離す操作は消費だけする。 */
     fun dispatch(event: KeyEvent, context: CanvasKeyContext, run: (CanvasKeyCommand) -> Unit): Boolean {
         val code = event.key.nativeKeyCode
-        val command = if (event.type == KeyEventType.KeyDown) canvasKeyCommand(code,
-            CanvasKeyModifiers(event.isCtrlPressed, event.isShiftPressed, event.isAltPressed, event.isMetaPressed),
-            context) else null
-        command?.let { consumedKeys.add(code); run(it) }
-        // 離す操作も消費し、system の代替キー（Esc → Back）を重ねない。
-        return command != null || event.type == KeyEventType.KeyUp && consumedKeys.remove(code)
+        return when (event.type) {
+            KeyEventType.KeyDown -> presses.down(code, event.nativeKeyEvent.repeatCount, {
+                canvasKeyCommand(code, CanvasKeyModifiers(event.isCtrlPressed, event.isShiftPressed,
+                    event.isAltPressed, event.isMetaPressed), context)
+            }, run)
+            KeyEventType.KeyUp -> presses.up(code)
+            else -> false
+        }
     }
 }
 
