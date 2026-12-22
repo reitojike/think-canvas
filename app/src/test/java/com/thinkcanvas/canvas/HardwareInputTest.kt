@@ -1,0 +1,124 @@
+package com.thinkcanvas.canvas
+
+import android.view.KeyEvent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Spec001/004/007: ハードウェアキーボードとマウスホイールの割り当て。 */
+class HardwareInputTest {
+    private val canvas = CanvasKeyContext(textInputActive = false, canvasFocused = true, hasSelection = true)
+    private val ctrl = CanvasKeyModifiers(ctrl = true)
+    private val ctrlShift = CanvasKeyModifiers(ctrl = true, shift = true)
+    private val none = CanvasKeyModifiers()
+
+    @Test fun ctrlZUndoesAndCtrlShiftZRedoes() {
+        assertEquals(CanvasKeyCommand.Undo, canvasKeyCommand(KeyEvent.KEYCODE_Z, ctrl, canvas))
+        assertEquals(CanvasKeyCommand.Redo, canvasKeyCommand(KeyEvent.KEYCODE_Z, ctrlShift, canvas))
+        // 修飾キーなしの Z はキャンバス操作にしない。
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_Z, none, canvas))
+    }
+
+    @Test fun ctrlFOpensSearchWithOrWithoutSelection() {
+        assertEquals(CanvasKeyCommand.OpenSearch, canvasKeyCommand(KeyEvent.KEYCODE_F, ctrl, canvas))
+        assertEquals(CanvasKeyCommand.OpenSearch, canvasKeyCommand(KeyEvent.KEYCODE_F, ctrl,
+            canvas.copy(hasSelection = false, canvasFocused = false)))
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_F, ctrlShift, canvas))
+    }
+
+    @Test fun escapeStepsBackEvenWhenAButtonHasFocus() {
+        assertEquals(CanvasKeyCommand.Back, canvasKeyCommand(KeyEvent.KEYCODE_ESCAPE, none, canvas))
+        assertEquals(CanvasKeyCommand.Back, canvasKeyCommand(KeyEvent.KEYCODE_ESCAPE, none,
+            canvas.copy(canvasFocused = false, hasSelection = false)))
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_ESCAPE, CanvasKeyModifiers(shift = true), canvas))
+    }
+
+    @Test fun arrowsNudgeBySameStepAsAccessibilityMove() {
+        assertEquals(16f, NUDGE_STEP)
+        assertEquals(CanvasKeyCommand.Nudge(0f, -16f), canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas))
+        assertEquals(CanvasKeyCommand.Nudge(0f, 16f), canvasKeyCommand(KeyEvent.KEYCODE_DPAD_DOWN, none, canvas))
+        assertEquals(CanvasKeyCommand.Nudge(-16f, 0f), canvasKeyCommand(KeyEvent.KEYCODE_DPAD_LEFT, none, canvas))
+        assertEquals(CanvasKeyCommand.Nudge(16f, 0f), canvasKeyCommand(KeyEvent.KEYCODE_DPAD_RIGHT, none, canvas))
+        // Shift などで移動量を変える新しい規則は持たない。
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_DPAD_RIGHT, CanvasKeyModifiers(shift = true), canvas))
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_DPAD_RIGHT, ctrl, canvas))
+    }
+
+    @Test fun arrowsLeaveFocusNavigationAloneWithoutSelectionOrCanvasFocus() {
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas.copy(hasSelection = false)))
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_DPAD_UP, none, canvas.copy(canvasFocused = false)))
+    }
+
+    @Test fun activeTextInputDisablesEveryCanvasShortcut() {
+        val typing = canvas.copy(textInputActive = true)
+        listOf(KeyEvent.KEYCODE_Z to ctrl, KeyEvent.KEYCODE_Z to ctrlShift, KeyEvent.KEYCODE_F to ctrl,
+            KeyEvent.KEYCODE_ESCAPE to none, KeyEvent.KEYCODE_DPAD_LEFT to none,
+            KeyEvent.KEYCODE_DPAD_RIGHT to none).forEach { (key, modifiers) ->
+            assertNull("$key", canvasKeyCommand(key, modifiers, typing))
+        }
+    }
+
+    @Test fun altAndMetaCombinationsAreNotCanvasShortcuts() {
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_Z, CanvasKeyModifiers(ctrl = true, alt = true), canvas))
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_F, CanvasKeyModifiers(ctrl = true, meta = true), canvas))
+        assertNull(canvasKeyCommand(KeyEvent.KEYCODE_ESCAPE, CanvasKeyModifiers(alt = true), canvas))
+    }
+
+    @Test fun arrowNudgeMovesWholeSelectionAndUndoesInOneStep() {
+        val first = TextElement(id = "a", text = "一", x = 10f, y = 20f)
+        val second = TextElement(id = "b", text = "二", x = 100f, y = 20f)
+        val other = TextElement(id = "c", text = "三", x = 300f, y = 20f)
+        val shape = ShapeElement(id = "s", kind = ShapeKind.RECTANGLE, x = 0f, y = 100f, width = 50f, height = 40f)
+        val board = BoardState(listOf(first, second, other), listOf(shape))
+        val selection = setOf("a", "b", "s")
+        val command = canvasKeyCommand(KeyEvent.KEYCODE_DPAD_RIGHT, none, canvas) as CanvasKeyCommand.Nudge
+        assertTrue(board.moveSelection(selection, command.dx, command.dy))
+        assertEquals(listOf(26f, 116f, 300f), board.elements.map { it.x })
+        assertEquals(16f, board.shapes.single().x)
+        assertTrue(board.undo())
+        assertEquals(listOf(first, second, other), board.elements)
+        assertEquals(listOf(shape), board.shapes)
+    }
+
+    @Test fun plainWheelPansInScrollDirectionWithoutChangingScale() {
+        val view = Viewport(scale = 1.5f, panX = 40f, panY = -20f)
+        val down = view.wheel(WheelInput(200f, 300f, scrollX = 0f, scrollY = 1f, ctrl = false), 48f, 64f)
+        assertEquals(Viewport(1.5f, 40f, -84f), down)
+        val right = view.wheel(WheelInput(200f, 300f, scrollX = 2f, scrollY = 0f, ctrl = false), 48f, 64f)
+        assertEquals(Viewport(1.5f, -56f, -20f), right)
+    }
+
+    @Test fun ctrlWheelZoomsAroundPointerAndKeepsThatWorldPointUnderIt() {
+        val view = Viewport(scale = 1f, panX = 30f, panY = 10f)
+        val anchor = view.screenToWorld(200f, 300f)
+        val zoomedIn = view.wheel(WheelInput(200f, 300f, 0f, scrollY = -1f, ctrl = true), 48f, 64f)
+        assertEquals(1.1f, zoomedIn.scale, 1e-5f)
+        val (x, y) = zoomedIn.worldToScreen(anchor.first, anchor.second)
+        assertEquals(200f, x, 1e-3f)
+        assertEquals(300f, y, 1e-3f)
+        val zoomedOut = view.wheel(WheelInput(200f, 300f, 0f, scrollY = 1f, ctrl = true), 48f, 64f)
+        assertTrue(zoomedOut.scale < 1f)
+        // 横方向だけの回転は Ctrl ありでも表示を変えない。
+        assertEquals(view, view.wheel(WheelInput(200f, 300f, 3f, 0f, ctrl = true), 48f, 64f))
+    }
+
+    @Test fun ctrlWheelStaysWithinExistingZoomRange() {
+        val near = Viewport(scale = 2.9f).wheel(WheelInput(0f, 0f, 0f, -10f, ctrl = true), 48f, 64f)
+        assertEquals(3f, near.scale)
+        val far = Viewport(scale = .2f).wheel(WheelInput(0f, 0f, 0f, 10f, ctrl = true), 48f, 64f)
+        assertEquals(.15f, far.scale)
+    }
+
+    @Test fun wheelChangesOnlyTheViewNotSavedWorldCoordinates() {
+        val text = TextElement(id = "t", text = "配置", x = 12f, y = 34f)
+        val board = BoardState(listOf(text))
+        val before = board.snapshot()
+        var view = Viewport()
+        repeat(10) {
+            view = view.wheel(WheelInput(100f, 100f, 1f, 1f, ctrl = it % 2 == 0), 48f, 64f)
+        }
+        assertEquals(before, board.snapshot())
+        assertTrue(!board.canUndo)
+    }
+}
