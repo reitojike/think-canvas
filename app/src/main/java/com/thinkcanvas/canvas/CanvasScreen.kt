@@ -48,6 +48,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DontMemoize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
@@ -911,7 +912,7 @@ fun CanvasScreen(
         }
     }
 
-    BackHandler {
+    fun stepBack() {
         stopFling()
         if (imeBottom > 0) {
             invalidatePointerContinuation()
@@ -1153,14 +1154,16 @@ fun CanvasScreen(
         } else if (element != null) activateText(element.id)
     }
 
-    fun nudge(id: String, dx: Float, dy: Float): Boolean {
+    fun nudgeIds(ids: Set<String>, dx: Float, dy: Float): Boolean {
         stopFling()
-        if (saveBlocked()) return false
+        val moved = !saveBlocked() && board.moveSelection(ids, dx, dy)
+        if (moved) saveSnapshot()
+        return moved
+    }
+
+    fun nudge(id: String, dx: Float, dy: Float): Boolean {
         if (board.elements.none { it.id == id }) return false
-        val ids = if (id in selectedIds) selectedIds else setOf(id)
-        if (!board.moveSelection(ids, dx, dy)) return false
-        saveSnapshot()
-        return true
+        return nudgeIds(if (id in selectedIds) selectedIds else setOf(id), dx, dy)
     }
 
     fun commitDraft() {
@@ -1316,10 +1319,69 @@ fun CanvasScreen(
         }
     }
 
+    fun openSearch() {
+        if (saveBlocked() || searchOpen || listOf(draft, inkTool).any { it != null }) return
+        finishToolInteraction()
+        searchOpen = true; searchQuery = ""; searchPosition = 0
+        selectedId = null; selectedIds = emptySet()
+    }
+
+    // Spec001/004/007: ハードウェアキーボードとホイールは既存の操作経路だけを呼ぶ。
+    fun textInputActiveExceptSearch(): Boolean = listOf(editorSession.draft.value,
+        editorSession.regionNameDraft.value, editorSession.imageDescriptionDraft.value).any { it != null }
+    fun textInputActive(): Boolean = searchOpen || textInputActiveExceptSearch()
+    // 進行中のポインター操作が要素や表示領域を持つ間は、キーとホイールで割り込まない。
+    fun pointerIdle(): Boolean = !manualGestureActive &&
+        listOf(moveOwner, movePreview, handlePreview).all { it == null }
+
+    fun runKeyCommand(command: CanvasKeyCommand) {
+        when (command) {
+            CanvasKeyCommand.Undo -> editHistory(redo = false)
+            CanvasKeyCommand.Redo -> editHistory(redo = true)
+            CanvasKeyCommand.OpenSearch -> openSearch()
+            CanvasKeyCommand.Back -> stepBack()
+            is CanvasKeyCommand.Nudge -> if (pointerIdle()) nudgeIds(selectedIds, command.dx, command.dy)
+            CanvasKeyCommand.DeleteSelection -> if (pointerIdle() && !saveBlocked() && board.delete(selectedIds)) {
+                saveSnapshot(); selectedIds = emptySet(); selectedId = null; menuTarget = null
+            }
+        }
+    }
+
+    val hardwareInput = rememberCanvasHardwareInput(textInputActive(), selectedIds)
+    // タッチのパン・ピンチと同じ受理条件。検索中のパン・ズームは Spec004 FR-014 に従い許可する。
+    fun wheelAllowed(position: Offset): Boolean = navigation.initialized && !saveBlocked() &&
+        !imagePickerOpen && !textInputActiveExceptSearch() && pointerIdle() && !chromeContains(position)
+
+    fun handleWheel(input: WheelInput): Boolean {
+        if (!wheelAllowed(Offset(input.x, input.y))) return false
+        stopFling()
+        stopViewportAnimation()
+        pendingHistoryFocus = null
+        cancelBlankTap()
+        // 再コンポーズ前に続けて届いた回転も、navigation の現在値へ累積する。連続した回転は、
+        // ほかの視点移動が入るまで表示履歴の一段階にまとめる。
+        hardwareInput.wheelNavigation.apply(navigation) {
+            it.wheel(input, hardwareInput.pixelsPerScrollX, hardwareInput.pixelsPerScrollY)
+        }
+        return true
+    }
+
+    fun handleCanvasInput(input: CanvasInput): Boolean = when (input) {
+        CanvasInput.SystemBack -> { stepBack(); true }
+        is CanvasInput.Key -> hardwareInput.dispatch(input.event,
+            CanvasKeyContext(textInputActive(), hardwareInput.canvasFocused, selectedIds.isNotEmpty()), ::runKeyCommand)
+        is CanvasInput.Wheel -> handleWheel(input.wheel)
+    }
+    // CanvasScreen は JVM のメソッド長の上限に近い。capture ごとの比較を生成する lambda の memoization を避け、
+    // Back・キー・ホイールを一つの lambda で受ける。
+    val canvasInput = @DontMemoize { input: CanvasInput -> handleCanvasInput(input) }
+    BackHandler { canvasInput(CanvasInput.SystemBack) }
+
     val pointerGeneration = gestureGeneration
     Box(
         modifier = Modifier.fillMaxSize().background(paper).safeDrawingPadding()
             .onSizeChanged { canvasSize = it }.onPlaced { canvasLayout[0] = it }.clipToBounds()
+            .canvasHardwareInput(hardwareInput, board, canvasInput)
             .semantics {
                 contentDescription = resources.getString(R.string.canvas_description)
                 customActions = listOf(
@@ -2211,10 +2273,10 @@ fun CanvasScreen(
                                             true
                                         }
                                     },
-                                    CustomAccessibilityAction(moveUpLabel) { nudge(element.id, 0f, -16f) },
-                                    CustomAccessibilityAction(moveDownLabel) { nudge(element.id, 0f, 16f) },
-                                    CustomAccessibilityAction(moveLeftLabel) { nudge(element.id, -16f, 0f) },
-                                    CustomAccessibilityAction(moveRightLabel) { nudge(element.id, 16f, 0f) },
+                                    CustomAccessibilityAction(moveUpLabel) { nudge(element.id, 0f, -NUDGE_STEP) },
+                                    CustomAccessibilityAction(moveDownLabel) { nudge(element.id, 0f, NUDGE_STEP) },
+                                    CustomAccessibilityAction(moveLeftLabel) { nudge(element.id, -NUDGE_STEP, 0f) },
+                                    CustomAccessibilityAction(moveRightLabel) { nudge(element.id, NUDGE_STEP, 0f) },
                                 )
                             } else {
                                 disabled()
@@ -2403,13 +2465,8 @@ fun CanvasScreen(
                 contentAlignment = Alignment.Center,
             ) { Text("‹ $boardName", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
 
-            if (inkTool == null) IconButton(onClick = {
-                if (!saveBlocked()) {
-                    finishToolInteraction()
-                    searchOpen = true; searchQuery = ""; searchPosition = 0
-                    selectedId = null; selectedIds = emptySet()
-                }
-            }, modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 8.dp)
+            if (inkTool == null) IconButton(onClick = { openSearch() },
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 8.dp)
                 .size(44.dp).background(Color.White, CircleShape).pillBorder(22f)
                 .onGloballyPositioned { chromeBounds["searchButton"] = it.boundsInParent() }
                 .semantics { contentDescription = resources.getString(R.string.canvas_search_open) }) {
