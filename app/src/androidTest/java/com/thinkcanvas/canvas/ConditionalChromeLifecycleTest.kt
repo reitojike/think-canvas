@@ -572,7 +572,7 @@ class ConditionalChromeLifecycleTest {
         val point = checkNotNull(points.firstOrNull { (x, y) -> safe.contains(x.toInt(), y.toInt()) && chrome.none { it.contains(x.toInt(), y.toInt()) } }) {
             "No outside region point: points=$points safe=$safe chrome=$chrome"
         }
-        nativeGesture(instrumentation, listOf(point))
+        nativeGesture(instrumentation, listOf(point), shortTapEventTimes = true)
         assertPaletteClosed(instrumentation)
         assertEquals("outside element tap does not select", "未選択", waitForRegionState(instrumentation, "未選択"))
         assertNull(editor.draft.value)
@@ -582,7 +582,7 @@ class ConditionalChromeLifecycleTest {
 
         clickActionable(instrumentation, "囲み: Cluster")
         clickActionable(instrumentation, launcher)
-        nativeGesture(instrumentation, listOf(blank))
+        nativeGesture(instrumentation, listOf(blank), shortTapEventTimes = true)
         assertPaletteClosed(instrumentation)
         composeRule.mainClock.advanceTimeBy(configuration.doubleTapTimeoutMillis + 1)
         assertEquals("dismissal keeps selection", "選択中", waitForRegionState(instrumentation, "選択中"))
@@ -594,10 +594,10 @@ class ConditionalChromeLifecycleTest {
         clickActionable(instrumentation, launcher)
         composeRule.mainClock.autoAdvance = false
         try {
-            nativeGesture(instrumentation, listOf(blank))
+            nativeGesture(instrumentation, listOf(blank), shortTapEventTimes = true)
             repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
             assertNull(editor.draft.value)
-            nativeGesture(instrumentation, listOf(blank))
+            nativeGesture(instrumentation, listOf(blank), shortTapEventTimes = true)
             composeRule.mainClock.advanceTimeBy(configuration.doubleTapTimeoutMillis + 1)
         } finally { composeRule.mainClock.autoAdvance = true }
         composeRule.waitUntil(5_000) { editor.draft.value != null }
@@ -1524,9 +1524,18 @@ class ConditionalChromeLifecycleTest {
         toolType: Int = MotionEvent.TOOL_TYPE_FINGER,
         afterDown: (() -> Unit)? = null,
         asyncStationaryFingerTap: Boolean = false,
+        shortTapEventTimes: Boolean = false,
     ): Long {
         require(flags and MotionEvent.FLAG_CANCELED == 0 || terminal == MotionEvent.ACTION_CANCEL) {
             "Single-pointer FLAG_CANCELED requires ACTION_CANCEL"
+        }
+        // 実時間で eventTime を打つと、負荷時は同期注入の待ちと sleep の超過で DOWN から UP までが
+        // 長押しの閾値を超え、短いタップのつもりの入力が長押しとして判定される。短いタップを意図する
+        // 呼び出しでは、DOWN から 35ms 間隔の eventTime を使う（各注入の後に 35ms 以上 sleep するため、
+        // eventTime が現在時刻を追い越すことはない）。
+        require(!shortTapEventTimes || (holdMillis == 0L && afterDown == null &&
+            toolType == MotionEvent.TOOL_TYPE_FINGER)) {
+            "Short-tap event times are limited to finger input without hold or afterDown"
         }
         require(!asyncStationaryFingerTap || (points.size == 1 && terminal == MotionEvent.ACTION_UP &&
             flags == 0 && holdMillis == 0L && toolType == MotionEvent.TOOL_TYPE_FINGER &&
@@ -1543,7 +1552,8 @@ class ConditionalChromeLifecycleTest {
             val coordinates = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f })
             val action = when (index) { 0 -> MotionEvent.ACTION_DOWN; samples.lastIndex -> terminal
                 else -> MotionEvent.ACTION_MOVE }
-            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, properties, coordinates,
+            val eventTime = if (shortTapEventTimes) down + index * 35L else SystemClock.uptimeMillis()
+            val event = MotionEvent.obtain(down, eventTime, action, 1, properties, coordinates,
                 0, 0, 1f, 1f, 0, 0,
                 if (toolType == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN,
                 if (index == samples.lastIndex) flags else 0)
