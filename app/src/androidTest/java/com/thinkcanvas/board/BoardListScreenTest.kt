@@ -675,7 +675,10 @@ class BoardListScreenTest {
             finally { beforeConfirmation.close() }
             composeRule.onNodeWithText("削除").performClick()
             dismissDeletion()
-            runBlocking { withTimeout(5_000) { assertEquals(BoardListAction.Delete(13), started.await()) } }
+            // Snackbar の結果は composition の StandardTestDispatcher で再開されるため、runBlocking で
+            // テストスレッドを止めると削除確定まで進まない。waitUntil で clock を進めながら待つ。
+            composeRule.waitUntil(5_000) { started.isCompleted }
+            assertEquals(BoardListAction.Delete(13), runBlocking { started.await() })
             scenario.recreate()
             assertFalse(vm.start(BoardListAction.Delete(13)))
             release.complete(Unit)
