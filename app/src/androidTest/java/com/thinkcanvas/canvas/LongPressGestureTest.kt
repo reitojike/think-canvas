@@ -2,7 +2,6 @@ package com.thinkcanvas.canvas
 
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -46,6 +45,7 @@ import com.thinkcanvas.data.ImageElementRow
 import com.thinkcanvas.image.seedImage
 import com.thinkcanvas.data.showBoardOneAtStartup
 import kotlinx.coroutines.runBlocking
+import com.thinkcanvas.test.NativeGesture
 import com.thinkcanvas.test.PrSmoke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -184,41 +184,35 @@ class LongPressGestureTest {
             ready
         }
         feedback.clear()
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        var downTime = 0L
-        fun send(action: Int, position: Pair<Float, Float>) {
-            val properties = arrayOf(MotionEvent.PointerProperties().apply {
-                id = 0
-                this.toolType = toolType
-            })
-            val coordinates = arrayOf(MotionEvent.PointerCoords().apply {
-                x = position.first
-                y = position.second
-                pressure = 1f
-                size = 1f
-            })
-            val now = SystemClock.uptimeMillis()
-            if (action == MotionEvent.ACTION_DOWN) downTime = now
-            val event = MotionEvent.obtain(downTime, now, action, 1, properties, coordinates,
-                0, 0, 1f, 1f, 0, 0,
-                if (toolType == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS
-                else InputDevice.SOURCE_TOUCHSCREEN, 0)
-            assertTrue(automation.injectInputEvent(event, true))
-            event.recycle()
-            Thread.sleep(35)
-        }
-        send(MotionEvent.ACTION_DOWN, down)
-        var last = down
-        try {
-            // native DOWN後の実際の成立を観測し、未成立の入力をdragへ進めない。
-            if (held) composeRule.waitUntil(5_000) { HapticFeedbackType.LongPress in feedback }
-            whileHeld()
-            steps.forEach { last = it; send(MotionEvent.ACTION_MOVE, it) }
-            afterMoves()
-            send(if (canceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, last)
-        } catch (failure: Throwable) {
-            send(MotionEvent.ACTION_CANCEL, last)
-            throw failure
+        val gesture = NativeGesture()
+        val options = NativeGesture.Options(toolType = toolType, canceled = canceled)
+        when {
+            held -> gesture.longPress(
+                down = down,
+                steps = steps,
+                options = options,
+                afterDown = {
+                    // native DOWN後の実際の成立を観測し、未成立の入力をdragへ進めない。
+                    composeRule.waitUntil(5_000) { HapticFeedbackType.LongPress in feedback }
+                    whileHeld()
+                },
+                afterMoves = afterMoves,
+            )
+            steps.isEmpty() -> gesture.tap(
+                position = down,
+                options = options,
+                afterDown = {
+                    whileHeld()
+                    afterMoves()
+                },
+            )
+            else -> gesture.drag(
+                down = down,
+                steps = steps,
+                options = options,
+                afterDown = whileHeld,
+                afterMoves = afterMoves,
+            )
         }
         composeRule.waitForIdle()
     }
