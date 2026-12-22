@@ -865,8 +865,9 @@ fun CanvasScreen(
         val beforeGeometry = latestRenderedGeometry.value
         if (!(if (redo) board.redo() else board.undo())) return
         val after = board.snapshot()
-        if (searchOpen && (before.texts != after.texts || before.shapes != after.shapes))
-            searchHistoryNavigation = after to searchQuery
+        val searchedContentChanged = searchOpen && (before.texts != after.texts ||
+            before.shapes != after.shapes || before.images != after.images)
+        if (searchedContentChanged) searchHistoryNavigation = after to searchQuery
         selectedId = null
         selectedIds = emptySet()
         pendingHistoryFocus = HistoryFocusRequest(before, after, beforeGeometry)
@@ -1270,7 +1271,7 @@ fun CanvasScreen(
             }
         } else chromeBounds.remove("search")
     }
-    LaunchedEffect(searchOpen, searchQuery, board.elements, board.shapes) {
+    LaunchedEffect(searchOpen, searchQuery, board.elements, board.shapes, board.images) {
         // A content-history change owns this navigation, including an unchanged visible camera.
         val historyNavigation = searchHistoryNavigation
         searchHistoryNavigation = null
@@ -2075,6 +2076,8 @@ fun CanvasScreen(
         }
         ImageElements(displaySnapshot, viewport, displayProjection, selectedIds, canvasSize,
             imageResources, enabled = indicatorsAllowed() && !searchOpen, moving = movingIds,
+            searchMatches = matchIds, currentMatchId = currentMatch?.id,
+            searching = searchOpen && searchQuery.isNotBlank(),
             onSelect = { id -> admitImageAction(id) && activateNonText(id) },
             onAdd = { id -> if (!admitImageAction(id) || id in selectedIds) false else {
                 selectedIds = selectedIds + id; selectedId = null; true
