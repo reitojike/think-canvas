@@ -1,0 +1,288 @@
+"""non-quarantined lane の分割数3 shard 計画・shard 検査・exact union 照合を検証する。"""
+import argparse
+from contextlib import redirect_stderr, redirect_stdout
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/check-android-test-shards.py"
+WORKFLOW = ROOT / ".github/workflows/android.yml"
+spec = importlib.util.spec_from_file_location("shards", SCRIPT)
+shards = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(shards)
+
+ENV = {"GITHUB_SHA": "abc123", "GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "1"}
+
+
+def document(identities, *, failures=0, device="_app_pixel9Api37DebugAndroidTest"):
+    root = ET.Element("testsuites", tests=str(len(identities)), failures=str(failures), errors="0", skipped="0")
+    suite = ET.SubElement(root, "testsuite", tests=str(len(identities)), failures=str(failures),
+                          errors="0", skipped="0")
+    properties = ET.SubElement(suite, "properties")
+    ET.SubElement(properties, "property", name="device", value=device)
+    for index, identity in enumerate(identities):
+        cls, method = identity.split("#")
+        case = ET.SubElement(suite, "testcase", classname=cls, name=method)
+        if index < failures:
+            ET.SubElement(case, "failure", message="boom")
+    return root
+
+
+def run(func, args):
+    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr:
+        try:
+            func(args)
+        except SystemExit as exc:
+            return exc.code, stderr.getvalue()
+    return 0, stderr.getvalue()
+
+
+class ShardPlanTest(unittest.TestCase):
+    def setUp(self):
+        self.manifest = shards.SUITES.validate_manifest(shards.SUITES.DEFAULT_MANIFEST)
+        self.plan = shards.shard_plan(self.manifest)
+
+    def test_java_string_hash_matches_java(self):
+        self.assertEqual(shards.java_string_hash(""), 0)
+        self.assertEqual(shards.java_string_hash("hello"), 99162322)
+        self.assertEqual(shards.java_string_hash("polygenelubricants"), -(1 << 31))
+
+    def test_integer_min_value_hash_follows_java_math_abs(self):
+        with patch.object(shards, "java_string_hash", return_value=-(1 << 31)):
+            self.assertEqual(shards.runner_shard_index("a.B#c", 3), -2)
+            self.assertEqual(shards.runner_shard_index("a.B#c", 2), 0)
+
+    def test_three_shards_partition_exact_non_quarantined_lane(self):
+        expected = shards.SUITES.receipt_payload(self.manifest, "non-quarantined")["expected"]
+        quarantine = set(self.manifest["quarantine"]["expected"])
+        planned = [shard["expected"] for shard in self.plan["shards"]]
+        union = [identity for values in planned for identity in values]
+        self.assertEqual(self.plan["shard_count"], 3)
+        self.assertEqual(len(planned), 3)
+        self.assertEqual(len(union), 275)
+        self.assertEqual(len(set(union)), 275)
+        self.assertEqual(sorted(union), expected)
+        self.assertFalse(set(union) & quarantine)
+        self.assertTrue(all(values for values in planned))
+
+    def test_plan_matches_runner_shard_counts_observed_in_experiment(self):
+        # PR #265 の分割数3 run で runner が実際に返した shard 別件数。
+        self.assertEqual([shard["expected_count"] for shard in self.plan["shards"]], [91, 98, 86])
+
+    def test_planning_rejects_partition_hole(self):
+        with patch.object(shards, "runner_shard_index", return_value=-2):
+            self.assertEqual(run(lambda _: shards.shard_plan(self.manifest), None)[0], 1)
+
+
+class WorkflowShardConfigurationTest(unittest.TestCase):
+    def setUp(self):
+        self.text = WORKFLOW.read_text(encoding="utf-8")
+
+    def job(self, name):
+        match = re.search(rf"^  {re.escape(name)}:\n(.*?)(?=^  [a-z][a-z-]*:\n|\Z)", self.text, re.M | re.S)
+        self.assertIsNotNone(match, name)
+        return match.group(1)
+
+    def test_shard_job_runs_three_runner_shards_without_quarantine(self):
+        job = self.job("managed-device-shard")
+        self.assertEqual(re.findall(r"- shard_index: (\d+)", job), ["0", "1", "2"])
+        self.assertIn("SHARD_COUNT: '3'", job)
+        self.assertIn("numShards=$SHARD_COUNT", job)
+        self.assertIn("shardIndex=$SHARD_INDEX", job)
+        self.assertIn("notAnnotation=androidx.test.filters.FlakyTest", job)
+        self.assertNotIn("testInstrumentationRunnerArguments.annotation=", job)
+        self.assertNotIn("event_name == 'push'", job)
+
+    def test_aggregate_is_required_on_pull_request_and_main(self):
+        self.assertRegex(self.text, r"(?m)^  pull_request:\s*$")
+        job = self.job("managed-device")
+        self.assertIn("needs: [managed-device-shard]", job)
+        self.assertIn("always() && !cancelled()", job)
+        self.assertIn("verify-union", job)
+        self.assertIn("--shard-count 3", job)
+        self.assertNotIn("event_name == 'push'", job)
+
+    def test_no_separate_smoke_lane_runs_in_parallel(self):
+        self.assertNotIn("managed-device-smoke", self.text)
+        self.assertNotIn("annotation=com.thinkcanvas.test.PrSmoke", self.text)
+
+
+class ShardVerificationTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        env = patch.dict(os.environ, ENV)
+        env.start()
+        self.addCleanup(env.stop)
+        self.plan = shards.shard_plan(shards.SUITES.validate_manifest(shards.SUITES.DEFAULT_MANIFEST))
+        self.artifacts = self.root / "artifacts"
+
+    def expected(self, index):
+        return self.plan["shards"][index]["expected"]
+
+    def inspect(self, index, identities, *, failures=0, stale=False, count=3, zero_dir=False):
+        shard_root = self.root / f"shard-{index}"
+        results = shard_root / "results"
+        xml = results / shards.EXPECTED_XML_RELPATH
+        xml.parent.mkdir(parents=True, exist_ok=True)
+        if not zero_dir:
+            ET.ElementTree(document(identities, failures=failures)).write(xml, encoding="utf-8", xml_declaration=True)
+            os.utime(xml, (99 if stale else 101, 99 if stale else 101))
+        (shard_root / "started").write_text("100", encoding="utf-8")
+        (shard_root / "finished").write_text("160", encoding="utf-8")
+        metadata = shard_root / "shard-metadata.json"
+        args = argparse.Namespace(manifest=shards.SUITES.DEFAULT_MANIFEST, shard_index=index, shard_count=count,
+                                  started_at=shard_root / "started", finished_at=shard_root / "finished",
+                                  gmd_outcome="success", results_dir=results, metadata_out=metadata)
+        code, stderr = run(shards.command_inspect_shard, args)
+        payload = json.loads(metadata.read_text(encoding="utf-8")) if metadata.exists() else None
+        return code, stderr, payload, shard_root
+
+    def stage(self, index, shard_root):
+        target = self.artifacts / shards.artifact_name(index)
+        (target / "xml").mkdir(parents=True)
+        (target / "shard-metadata.json").write_text(
+            (shard_root / "shard-metadata.json").read_text(encoding="utf-8"), encoding="utf-8")
+        source = shard_root / "results" / shards.EXPECTED_XML_RELPATH
+        destination = target / "xml" / shards.EXPECTED_XML_RELPATH
+        destination.parent.mkdir(parents=True)
+        destination.write_bytes(source.read_bytes())
+
+    def verify(self, *, job_result="success", sha="abc123"):
+        out = self.root / "verification.json"
+        args = argparse.Namespace(manifest=shards.SUITES.DEFAULT_MANIFEST, shard_count=3,
+                                  artifacts_dir=self.artifacts, expected_sha=sha, expected_run_id="42",
+                                  expected_run_attempt="1", shard_job_result=job_result,
+                                  verification_out=out, summary_out=self.root / "summary.md")
+        code, stderr = run(shards.command_verify_union, args)
+        return code, stderr, json.loads(out.read_text(encoding="utf-8"))
+
+    def stage_all(self, overrides=None):
+        overrides = overrides or {}
+        for index in range(3):
+            code, _, _, shard_root = self.inspect(index, overrides.get(index, self.expected(index)))
+            self.assertEqual(code, 0)
+            self.stage(index, shard_root)
+
+    def test_exact_shard_passes(self):
+        code, _, payload, _ = self.inspect(0, self.expected(0))
+        self.assertEqual((code, payload["shard_status"], payload["tests"]), (0, "valid", 91))
+        self.assertEqual(payload["gmd_duration_seconds"], 60)
+
+    def test_zero_test_shard_is_harness_invalid(self):
+        code, stderr, payload, _ = self.inspect(0, [])
+        self.assertEqual((code, payload["shard_status"]), (1, "infra-invalid"))
+        self.assertIn("ANDROID_TEST_SHARD_ZERO_TESTS", stderr)
+
+    def test_missing_xml_is_harness_invalid(self):
+        code, stderr, payload, _ = self.inspect(0, [], zero_dir=True)
+        self.assertEqual((code, payload["shard_status"]), (1, "infra-invalid"))
+        self.assertIn("ANDROID_TEST_SUITE_FRESH_XML_REQUIRED", stderr)
+
+    def test_stale_xml_is_harness_invalid(self):
+        code, stderr, _, _ = self.inspect(0, self.expected(0), stale=True)
+        self.assertEqual(code, 1)
+        self.assertIn("ANDROID_TEST_SUITE_FRESH_XML_REQUIRED", stderr)
+
+    def test_unsharded_full_lane_in_one_shard_is_rejected(self):
+        everything = [identity for shard in self.plan["shards"] for identity in shard["expected"]]
+        code, stderr, payload, _ = self.inspect(0, everything)
+        self.assertEqual((code, payload["shard_status"]), (1, "infra-invalid"))
+        self.assertIn("ANDROID_TEST_SHARD_INVENTORY_MISMATCH", stderr)
+
+    def test_quarantine_identity_in_shard_is_rejected(self):
+        quarantine = self.plan_quarantine()
+        code, stderr, payload, _ = self.inspect(0, [*self.expected(0), quarantine])
+        self.assertEqual(code, 1)
+        self.assertIn(quarantine, payload["unexpected"])
+        self.assertIn("ANDROID_TEST_SHARD_INVENTORY_MISMATCH", stderr)
+
+    def test_missing_identity_in_shard_is_rejected(self):
+        code, stderr, payload, _ = self.inspect(1, self.expected(1)[1:])
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["missing"], self.expected(1)[:1])
+
+    def test_test_failure_is_valid_red(self):
+        code, stderr, payload, _ = self.inspect(2, self.expected(2), failures=1)
+        self.assertEqual((code, payload["shard_status"], payload["failures"]), (1, "valid-red", 1))
+        self.assertIn("ANDROID_TEST_SUITE_TEST_FAILURE", stderr)
+
+    def test_other_shard_count_is_rejected(self):
+        self.assertEqual(self.inspect(0, self.expected(0), count=4)[0], 1)
+
+    def test_union_passes_with_exact_275(self):
+        self.stage_all()
+        code, _, report = self.verify()
+        self.assertEqual((code, report["sample_status"], report["exact_union_match"], report["tests"]),
+                         (0, "valid", True, 275))
+        self.assertEqual([shard["tests"] for shard in report["shards"]], [91, 98, 86])
+        self.assertFalse(report["duplicate"] or report["missing"] or report["unexpected"])
+
+    def test_union_rejects_missing_shard(self):
+        for index in (0, 1):
+            self.stage(index, self.inspect(index, self.expected(index))[3])
+        code, stderr, report = self.verify()
+        self.assertEqual((code, report["sample_status"], report["exact_union_match"]), (1, "infra-invalid", False))
+        self.assertIn("ANDROID_TEST_SHARD_METADATA_MISSING", stderr)
+
+    def test_union_rejects_cross_shard_duplicate(self):
+        self.stage_all()
+        # metadata と XML の両方に他 shard の identity を足して、shard 計画との不一致を確認する。
+        target = self.artifacts / shards.artifact_name(0)
+        identities = [*self.expected(0), self.expected(1)[0]]
+        ET.ElementTree(document(identities)).write(target / "xml" / shards.EXPECTED_XML_RELPATH,
+                                                   encoding="utf-8", xml_declaration=True)
+        meta_path = target / "shard-metadata.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["observed"] = sorted(identities)
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+        code, stderr, report = self.verify()
+        self.assertEqual((code, report["exact_union_match"]), (1, False))
+        self.assertIn("ANDROID_TEST_SHARD_INVENTORY_MISMATCH", stderr)
+
+    def test_union_rejects_observed_drift(self):
+        self.stage_all()
+        meta_path = self.artifacts / shards.artifact_name(2) / "shard-metadata.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["observed"] = meta["observed"][1:]
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+        code, stderr, _ = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("ANDROID_TEST_SHARD_OBSERVED_DRIFT", stderr)
+
+    def test_union_rejects_other_run(self):
+        self.stage_all()
+        code, stderr, report = self.verify(sha="other")
+        self.assertEqual((code, report["sample_status"]), (1, "infra-invalid"))
+        self.assertIn("ANDROID_TEST_SHARD_RUN_MISMATCH", stderr)
+
+    def test_union_keeps_test_failure_red(self):
+        for index in range(3):
+            code, _, _, shard_root = self.inspect(index, self.expected(index), failures=1 if index == 1 else 0)
+            self.stage(index, shard_root)
+        code, stderr, report = self.verify(job_result="failure")
+        self.assertEqual((code, report["sample_status"], report["failures"]), (1, "valid", 1))
+        self.assertIn("ANDROID_TEST_SUITE_TEST_FAILURE", stderr)
+
+    def test_union_rejects_failed_shard_job_result(self):
+        self.stage_all()
+        code, stderr, _ = self.verify(job_result="failure")
+        self.assertEqual(code, 1)
+        self.assertIn("ANDROID_TEST_SHARD_JOB_FAILED", stderr)
+
+    def plan_quarantine(self):
+        manifest = shards.SUITES.validate_manifest(shards.SUITES.DEFAULT_MANIFEST)
+        return manifest["quarantine"]["expected"][0]
+
+
+if __name__ == "__main__":
+    unittest.main()

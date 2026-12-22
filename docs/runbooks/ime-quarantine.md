@@ -83,23 +83,23 @@ test body、production、timeout、assertion、retry は変更しません。
 
 | Lane | 起動境界 | Runner arguments |
 | --- | --- | --- |
-| PR smoke | pull_request、required process gate | annotation=PrSmoke、notAnnotation=FlakyTest |
-| main regression | main push / main指定の手動起動、required process gate（PRはjob-level SKIPPED） | notAnnotation=FlakyTest |
+| required non-quarantined | pull_request / main push / main指定の手動起動、required process gate | notAnnotation=FlakyTest、numShards=3、shardIndex=0〜2 |
 | quarantine | default branch schedule / workflow_dispatch | annotation=FlakyTest |
 | unfiltered full | android-full.ymlのworkflow_dispatchのみ | filterなし |
 
-完全修飾名は `com.thinkcanvas.test.PrSmoke` / `androidx.test.filters.FlakyTest` です。
-「full」はunfiltered laneだけに使います。PR required laneはfullを起動しません。
-[event matrix](pre-pr-verification.md#android-required-gmd-と-temporary-quarantine)に従い、main pushは
-PR smokeをSKIPし、quarantine/unfiltered fullを起動しません。
-main regression/quarantineのgreenはunfiltered fullのgreenではありません。
+完全修飾名は `androidx.test.filters.FlakyTest` です。
+「full」はunfiltered laneだけに使います。required non-quarantined はquarantine対象を含まず、fullを起動しません。
+[event matrix](pre-pr-verification.md#android-required-gmd-と-temporary-quarantine)に従い、PRとmain pushは
+同じ3 shardのrequired non-quarantinedを起動し、quarantine/unfiltered fullを起動しません。
+required non-quarantined/quarantineのgreenはunfiltered fullのgreenではありません。
 件数を固定せず、current-sourceのmanifest/receiptから期待identity集合・expected countを取得し、
 runnerのfresh XMLでexact一致を確認します。receipt自己申告だけでは成功になりません。
 targeted workflow の class / class#method grammar、source preflight、device、artifact、strictness は不変です。
 annotation は `@Test` より前に置き、既存 targeted preflight の direct `@Test` → `fun` を保持します。
 
 既存 `check-android-test-suites.py` の XML verifier は各laneのexact identities、重複、freshness、
-counter、device、skippedを確認します。source classifier / parser、独自filterは追加しません。
+counter、device、skippedを確認します。required non-quarantined の shard は `check-android-test-shards.py` が
+同じ契約を shard 別の期待集合で確認し、全 shard の和集合を exact に照合します（重複・欠落・余剰、実行0件の shard は infra-invalid）。source classifier / parser、独自filterは追加しません。
 Gradle/test failure は strict red のままです。既知 #106 failure を SUCCESS に変換しません。
 required/server enforced check は別の概念であり、この変更は repository ruleset を書き換えません。
 

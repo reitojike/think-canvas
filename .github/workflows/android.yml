@@ -121,12 +121,33 @@ jobs:
       - name: GMD XML contract の単体検証
         run: python3 -B -m unittest discover -s scripts/tests
 
-  managed-device:
-    name: Android 17 non-quarantined GMD
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+  managed-device-shard:
+    name: Android 17 non-quarantined GMD shard ${{ matrix.shard_number }}/3
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard_index: 0
+            shard_number: 1
+          - shard_index: 1
+            shard_number: 2
+          - shard_index: 2
+            shard_number: 3
+    env:
+      SHARD_COUNT: '3'
+      SHARD_INDEX: ${{ matrix.shard_index }}
     steps:
       - uses: actions/checkout@v7
+      - name: non-quarantined receipt と shard 計画を確認
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check-android-test-suites.py validate --suite non-quarantined \
+            --receipt-out "$RUNNER_TEMP/android-required-receipt.json"
+          python3 scripts/check-android-test-shards.py plan \
+            --plan-out "$RUNNER_TEMP/android-required-shard-plan.json"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -149,6 +170,7 @@ jobs:
           printf 'census_phase=before_gmd\n'
           printf 'run_id=%s\nrun_attempt=%s\nworkflow_sha=%s\n' \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+          printf 'shard_index=%s\nshard_count=%s\n' "$SHARD_INDEX" "$SHARD_COUNT"
 
           cat /etc/os-release
           printf 'ImageOS=%s\nImageVersion=%s\n' \
@@ -185,25 +207,33 @@ jobs:
               printf 'NOT_INSTALLED_AT_THIS_PHASE\n'
             fi
           done
-
-      - name: non-quarantined receipt を確認
-        run: python3 scripts/check-android-test-suites.py validate --suite non-quarantined --receipt-out "$RUNNER_TEMP/android-required-receipt.json"
-      - name: non-quarantined を GMD で実行
+      - name: non-quarantined shard を GMD で実行
         id: required_gmd
         shell: bash
         run: |
           set -euo pipefail
           test ! -d app/build/outputs/androidTest-results/managedDevice
           date -u +%s > "$RUNNER_TEMP/android-required-started-at"
+          trap 'date -u +%s > "$RUNNER_TEMP/android-required-finished-at"' EXIT
           ./gradlew :app:pixel9Api37DebugAndroidTest --rerun \
             -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.FlakyTest \
+            "-Pandroid.testInstrumentationRunnerArguments.numShards=$SHARD_COUNT" \
+            "-Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX" \
             -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --no-daemon
-      - name: non-quarantined XML の identity と counters を確認
+      - name: shard XML の identity と counters を確認
         if: ${{ !cancelled() && steps.required_gmd.outcome != 'skipped' }}
+        shell: bash
+        env:
+          GMD_OUTCOME: ${{ steps.required_gmd.outcome }}
         run: |
-          python3 scripts/check-android-test-suites.py verify-suite --suite non-quarantined \
+          set -euo pipefail
+          python3 scripts/check-android-test-shards.py inspect-shard \
+            --shard-index "$SHARD_INDEX" \
+            --shard-count "$SHARD_COUNT" \
             --started-at "$RUNNER_TEMP/android-required-started-at" \
-            --verification-out "$RUNNER_TEMP/android-required-verification.json"
+            --finished-at "$RUNNER_TEMP/android-required-finished-at" \
+            --gmd-outcome "$GMD_OUTCOME" \
+            --metadata-out "$RUNNER_TEMP/shard-metadata.json"
       - name: GMD 実行後の環境を記録
         if: always()
         shell: bash
@@ -226,140 +256,80 @@ jobs:
               printf 'NOT_INSTALLED_AT_THIS_PHASE\n'
             fi
           done
-
-      - name: Android 17 GMD 診断結果を保存
+      - name: shard の結果を単一ディレクトリに集約
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/shard-artifact"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          for file in android-required-receipt.json android-required-shard-plan.json shard-metadata.json; do
+            if [[ -f "$RUNNER_TEMP/$file" ]]; then
+              cp "$RUNNER_TEMP/$file" "$stage/"
+            fi
+          done
+          if [[ -d app/build/outputs/androidTest-results/managedDevice ]]; then
+            cp -R app/build/outputs/androidTest-results/managedDevice "$stage/xml"
+          fi
+          if [[ -d app/build/reports/androidTests/managedDevice ]]; then
+            cp -R app/build/reports/androidTests/managedDevice "$stage/reports"
+          fi
+      - name: shard の XML と診断結果を保存
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-17-gmd-non-quarantined-results
-          path: |
-            app/build/reports/androidTests/managedDevice/
-            app/build/outputs/androidTest-results/managedDevice/
-            ${{ runner.temp }}/android-required-receipt.json
-            ${{ runner.temp }}/android-required-verification.json
+          name: android-17-gmd-non-quarantined-shard-${{ matrix.shard_index }}-of-3
+          path: ${{ runner.temp }}/shard-artifact
           if-no-files-found: warn
           retention-days: 7
 
-  managed-device-smoke:
-    name: Android 17 PR smoke GMD
-    if: github.event_name == 'pull_request'
+  managed-device:
+    name: Android 17 non-quarantined GMD
+    needs: [managed-device-shard]
+    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-26.04
+    env:
+      SHARD_JOB_RESULT: ${{ needs.managed-device-shard.result }}
     steps:
       - uses: actions/checkout@v7
-      - name: smoke receipt と planning snapshot を確認
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 scripts/check-android-test-suites.py validate \
-            --receipt-out "$RUNNER_TEMP/android-smoke-receipt.json"
-      - uses: actions/setup-java@v6
+      - name: artifact 格納先を準備
+        run: mkdir -p "$RUNNER_TEMP/shard-artifacts"
+      - name: 全 shard の結果を取得
+        continue-on-error: true
+        uses: actions/download-artifact@v8
         with:
-          distribution: temurin
-          java-version: '25'
-      - uses: android-actions/setup-android@v4
-        with:
-          log-accepted-android-sdk-licenses: false
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
-      - name: エミュレーターの KVM を有効化
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: GMD 実行前の環境を記録
+          pattern: android-17-gmd-non-quarantined-shard-*-of-3
+          path: ${{ runner.temp }}/shard-artifacts
+          merge-multiple: false
+      - name: shard 横断の exact identity union を確認
         shell: bash
         run: |
           set -euo pipefail
-          printf 'census_phase=before_gmd\n'
-          printf 'run_id=%s\nrun_attempt=%s\nworkflow_sha=%s\n' \
-            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
-
-          cat /etc/os-release
-          printf 'ImageOS=%s\nImageVersion=%s\n' \
-            "${ImageOS:-UNSET}" "${ImageVersion:-UNSET}"
-          uname -m
-          printf 'ANDROID_HOME=%s\n' "${ANDROID_HOME:?ANDROID_HOME is required}"
-
-          sdkmanager_bin="$(command -v sdkmanager)"
-          avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
-          printf 'sdkmanager=%s\navdmanager=%s\n' \
-            "$sdkmanager_bin" "$avdmanager_bin"
-          "$sdkmanager_bin" --version
-          awk '/^Pkg\.(Revision|Path|Desc)=/' \
-            "${sdkmanager_bin%/*}/../source.properties"
-          "$avdmanager_bin" list device --compact
-
-          printf 'GMD definition from current checkout:\n'
-          sed -n '/create("pixel9Api37") {/,/^[[:space:]]*}/p' \
-            app/build.gradle.kts
-          printf 'Expected baseline: pixel_9 / API 37 / google_apis / x86_64\n'
-
-          for package in \
-            platform-tools \
-            emulator \
-            platforms/android-37.0 \
-            system-images/android-37.0/google_apis/x86_64
-          do
-            properties="${ANDROID_HOME:?}/$package/source.properties"
-            printf '\nSDK package: %s\n' "$package"
-            if [[ -f "$properties" ]]; then
-              awk '/^(Pkg\.(Revision|Path|Desc)|AndroidVersion\.(ApiLevel|ExtensionLevel|IsBaseSdk)|SystemImage\.(Abi|TagId|TagDisplay))=/' \
-                "$properties"
-            else
-              printf 'NOT_INSTALLED_AT_THIS_PHASE\n'
-            fi
-          done
-      - name: PR smoke を GMD で実行
-        id: smoke_gmd
-        shell: bash
-        run: |
-          set -euo pipefail
-          test ! -d app/build/outputs/androidTest-results/managedDevice
-          date -u +%s > "$RUNNER_TEMP/android-smoke-started-at"
-          ./gradlew :app:pixel9Api37DebugAndroidTest --rerun \
-            -Pandroid.testInstrumentationRunnerArguments.annotation=com.thinkcanvas.test.PrSmoke \
-            -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.FlakyTest \
-            -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --no-daemon
-      - name: smoke XML の identity と counters を確認
-        if: ${{ !cancelled() && steps.smoke_gmd.outcome != 'skipped' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 scripts/check-android-test-suites.py verify-smoke \
-            --started-at "$RUNNER_TEMP/android-smoke-started-at" \
-            --verification-out "$RUNNER_TEMP/android-smoke-verification.json"
-      - name: GMD 実行後の環境を記録
+          python3 scripts/check-android-test-shards.py verify-union \
+            --shard-count 3 \
+            --artifacts-dir "$RUNNER_TEMP/shard-artifacts" \
+            --expected-sha "$GITHUB_SHA" \
+            --expected-run-id "$GITHUB_RUN_ID" \
+            --expected-run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --shard-job-result "$SHARD_JOB_RESULT" \
+            --verification-out "$RUNNER_TEMP/android-required-verification.json" \
+            --summary-out "$RUNNER_TEMP/android-required-summary.md"
+      - name: union 照合を Job Summary へ出力
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          printf 'census_phase=after_gmd\n'
-
-          for package in \
-            platform-tools \
-            emulator \
-            platforms/android-37.0 \
-            system-images/android-37.0/google_apis/x86_64
-          do
-            properties="${ANDROID_HOME:?}/$package/source.properties"
-            printf '\nSDK package: %s\n' "$package"
-            if [[ -f "$properties" ]]; then
-              awk '/^(Pkg\.(Revision|Path|Desc)|AndroidVersion\.(ApiLevel|ExtensionLevel|IsBaseSdk)|SystemImage\.(Abi|TagId|TagDisplay))=/' \
-                "$properties"
-            else
-              printf 'NOT_INSTALLED_AT_THIS_PHASE\n'
-            fi
-          done
-      - name: PR smoke GMD の結果を保存
+          if [[ -f "$RUNNER_TEMP/android-required-summary.md" ]]; then
+            cat "$RUNNER_TEMP/android-required-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: union 照合の結果を保存
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-17-gmd-smoke-results
+          name: android-17-gmd-non-quarantined-verification
           path: |
-            app/build/reports/androidTests/managedDevice/
-            app/build/outputs/androidTest-results/managedDevice/
-            ${{ runner.temp }}/android-smoke-receipt.json
-            ${{ runner.temp }}/android-smoke-verification.json
+            ${{ runner.temp }}/android-required-verification.json
+            ${{ runner.temp }}/android-required-summary.md
           if-no-files-found: warn
           retention-days: 7
