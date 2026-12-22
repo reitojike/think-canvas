@@ -67,15 +67,16 @@ class ShardPlanTest(unittest.TestCase):
         union = [identity for values in planned for identity in values]
         self.assertEqual(self.plan["shard_count"], 3)
         self.assertEqual(len(planned), 3)
-        self.assertEqual(len(union), 275)
-        self.assertEqual(len(set(union)), 275)
+        self.assertEqual(len(union), 276)
+        self.assertEqual(len(set(union)), 276)
         self.assertEqual(sorted(union), expected)
         self.assertFalse(set(union) & quarantine)
         self.assertTrue(all(values for values in planned))
 
     def test_plan_matches_runner_shard_counts_observed_in_experiment(self):
-        # PR #265 の分割数3 run で runner が実際に返した shard 別件数。
-        self.assertEqual([shard["expected_count"] for shard in self.plan["shards"]], [91, 98, 86])
+        # PR #265 の分割数3 run で runner が実際に返した shard 別件数（91 / 98 / 86）に、
+        # #263 で追加された画像取り込みテスト1件（shard 3 に入る）を加えた件数。
+        self.assertEqual([shard["expected_count"] for shard in self.plan["shards"]], [91, 98, 87])
 
     def test_planning_rejects_partition_hole(self):
         with patch.object(shards, "runner_shard_index", return_value=-2):
@@ -219,12 +220,12 @@ class ShardVerificationTest(unittest.TestCase):
     def test_other_shard_count_is_rejected(self):
         self.assertEqual(self.inspect(0, self.expected(0), count=4)[0], 1)
 
-    def test_union_passes_with_exact_275(self):
+    def test_union_passes_with_exact_276(self):
         self.stage_all()
         code, _, report = self.verify()
         self.assertEqual((code, report["sample_status"], report["exact_union_match"], report["tests"]),
-                         (0, "valid", True, 275))
-        self.assertEqual([shard["tests"] for shard in report["shards"]], [91, 98, 86])
+                         (0, "valid", True, 276))
+        self.assertEqual([shard["tests"] for shard in report["shards"]], [91, 98, 87])
         self.assertFalse(report["duplicate"] or report["missing"] or report["unexpected"])
 
     def test_union_rejects_missing_shard(self):

@@ -217,7 +217,7 @@ def command_inspect_shard(args: argparse.Namespace) -> None:
         "errors": None,
         "skipped": None,
         "observed": [],
-        "note": "shard 単体の検査のみ。exact 275 union は verify-union で確認する",
+        "note": "shard 単体の検査のみ。exact 276 union は verify-union で確認する",
     }
 
     def reject(code: str) -> None:
