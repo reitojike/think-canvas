@@ -140,10 +140,12 @@ class CanvasKeyPresses {
         if (repeatCount > 0) return code in consumedKeys
         // 離す操作を受け取れなかった前回の押下（フォーカス移動など）は、新しい押下で置き換える。
         consumedKeys.remove(code)
-        val command = resolve() ?: return false
-        consumedKeys.add(code)
-        run(command)
-        return true
+        val command = resolve()
+        if (command != null) {
+            consumedKeys.add(code)
+            run(command)
+        }
+        return command != null
     }
 
     /** KeyUp を受ける。処理済みの押下に対応する離す操作なら消費する。 */
