@@ -325,7 +325,6 @@ class SemanticNavigationTest {
         y: Float,
         width: Float = 120f,
         height: Float = 60f,
-        altText: String = "",
     ) = ImageElement(
         id = id,
         assetId = "00000000-0000-4000-8000-000000000099",
@@ -335,28 +334,25 @@ class SemanticNavigationTest {
         height = height,
         intrinsicWidth = width.toInt(),
         intrinsicHeight = height.toInt(),
-        altText = altText,
     )
 
     @Test fun searchMatchesImageAltTextIgnoringCaseAndExcludesBlankAltText() {
         val matched = testImage(
             id = "00000000-0000-4000-8000-000000000001",
             x = 50f, y = 40f, width = 120f, height = 60f,
-            altText = "Whiteboard Sketch",
-        )
+        ).copy(altText = "Whiteboard Sketch")
         val padded = testImage(
             id = "00000000-0000-4000-8000-000000000002",
             x = 10f, y = 100f, width = 80f, height = 40f,
-            altText = "  sketch note  ",
-        )
+        ).copy(altText = "  sketch note  ")
         val empty = testImage(
             id = "00000000-0000-4000-8000-000000000003",
-            x = 0f, y = 0f, altText = "",
-        )
+            x = 0f, y = 0f,
+        ).copy(altText = "")
         val blankOnly = testImage(
             id = "00000000-0000-4000-8000-000000000004",
-            x = 0f, y = 10f, altText = "   \t\n  ",
-        )
+            x = 0f, y = 10f,
+        ).copy(altText = "   \t\n  ")
         val snapshot = BoardSnapshot(images = listOf(padded, empty, blankOnly, matched))
 
         val matches = snapshot.searchCanvas("SKETCH")
@@ -377,8 +373,7 @@ class SemanticNavigationTest {
         val topImage = testImage(
             id = "00000000-0000-4000-8000-000000000010",
             x = 200f, y = 10f, width = 100f, height = 50f,
-            altText = "Alpha diagram",
-        )
+        ).copy(altText = "Alpha diagram")
         val tiedFirstText = TextElement(
             id = "00000000-0000-4000-8000-000000000001",
             text = "alpha first", x = 30f, y = 50f,
@@ -386,8 +381,7 @@ class SemanticNavigationTest {
         val tiedImage = testImage(
             id = "00000000-0000-4000-8000-000000000002",
             x = 30f, y = 50f, width = 400f, height = 200f,
-            altText = "ALPHA tied",
-        )
+        ).copy(altText = "ALPHA tied")
         val tiedRegion = ShapeElement(
             id = "00000000-0000-4000-8000-000000000003",
             kind = ShapeKind.REGION, x = 30f, y = 50f, width = 200f, height = 150f,
@@ -396,8 +390,7 @@ class SemanticNavigationTest {
         val rightImage = testImage(
             id = "00000000-0000-4000-8000-000000000004",
             x = 120f, y = 50f, width = 80f, height = 40f,
-            altText = "alpha right",
-        )
+        ).copy(altText = "alpha right")
         val snapshot = BoardSnapshot(
             texts = listOf(tiedFirstText),
             shapes = listOf(tiedRegion),
@@ -424,8 +417,7 @@ class SemanticNavigationTest {
         val smallImage = testImage(
             id = "00000000-0000-4000-8000-000000000021",
             x = 10f, y = 10f, width = 40f, height = 40f,
-            altText = "small diagram",
-        )
+        ).copy(altText = "small diagram")
         val region = ShapeElement(
             id = "region", kind = ShapeKind.REGION,
             x = 200f, y = 0f, width = 200f, height = 200f, name = "Group",
@@ -433,8 +425,7 @@ class SemanticNavigationTest {
         val insideImage = testImage(
             id = "00000000-0000-4000-8000-000000000022",
             x = 220f, y = 20f, width = 100f, height = 100f,
-            altText = "diagram inside",
-        )
+        ).copy(altText = "diagram inside")
         val snapshot = BoardSnapshot(shapes = listOf(region), images = listOf(smallImage, insideImage))
 
         val far = snapshot.semanticProjection(.25f, 14f)

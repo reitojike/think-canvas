@@ -864,9 +864,9 @@ fun CanvasScreen(
         val beforeGeometry = latestRenderedGeometry.value
         if (!(if (redo) board.redo() else board.undo())) return
         val after = board.snapshot()
-        if (searchOpen && (before.texts != after.texts || before.shapes != after.shapes ||
-                before.images != after.images))
-            searchHistoryNavigation = after to searchQuery
+        val searchedContentChanged = searchOpen && (before.texts != after.texts ||
+            before.shapes != after.shapes || before.images != after.images)
+        if (searchedContentChanged) searchHistoryNavigation = after to searchQuery
         selectedId = null
         selectedIds = emptySet()
         pendingHistoryFocus = HistoryFocusRequest(before, after, beforeGeometry)
