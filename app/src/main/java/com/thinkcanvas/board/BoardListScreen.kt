@@ -88,9 +88,12 @@ private fun displayName(name: String) = name.ifBlank { stringResource(R.string.b
 private fun editedDate(epochMillis: Long): String {
     val zone = ZoneId.systemDefault()
     val date = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
-    return if (date == LocalDate.now(zone)) stringResource(R.string.board_list_today)
-    else date.format(DateTimeFormatter.ofPattern(
-        stringResource(R.string.board_list_edited_date_pattern), Locale.JAPAN))
+    val today = LocalDate.now(zone)
+    if (date == today) return stringResource(R.string.board_list_today)
+    // 年の境界は暦年で判定する。前年以前のボードだけ年を付ける。
+    val pattern = if (date.year < today.year) R.string.board_list_edited_date_with_year_pattern
+    else R.string.board_list_edited_date_pattern
+    return date.format(DateTimeFormatter.ofPattern(stringResource(pattern), Locale.JAPAN))
 }
 
 @Composable
