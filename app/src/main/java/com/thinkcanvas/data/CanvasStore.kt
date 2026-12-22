@@ -36,15 +36,23 @@ class ImageAssetReader internal constructor(private val decodeOperation: (String
 
 data class StoredBoard(val details: BoardRow, val snapshot: BoardSnapshot)
 
-class CanvasStore private constructor(context: Context) {
-    private val resolver = context.contentResolver
-    private val imageDecodePermit = Semaphore(1)
-    private val imageAssets = ImageAssetStore(File(context.filesDir, "image-assets"), imageDecodePermit)
-    private val imageCheckpoint = ImageImportCheckpoint(File(context.filesDir, "image-import"))
-    private val database = CanvasDatabase.open(context)
-    private val dao = database.canvasDao()
-    private val preferences: SharedPreferences = context.getSharedPreferences("thinkcanvas.settings",
-        Context.MODE_PRIVATE)
+class CanvasStore internal constructor(
+    private val openFileDescriptor: (Uri, CancellationSignal) -> ParcelFileDescriptor?,
+    private val imageAssets: ImageAssetStore,
+    private val imageCheckpoint: ImageImportCheckpoint,
+    private val dao: CanvasDao,
+    private val preferences: SharedPreferences,
+) {
+    private constructor(context: Context) : this(
+        openFileDescriptor = { uri, cancellation ->
+            context.contentResolver.openFileDescriptor(uri, "r", cancellation)
+        },
+        imageAssets = ImageAssetStore(File(context.filesDir, "image-assets"), Semaphore(1)),
+        imageCheckpoint = ImageImportCheckpoint(File(context.filesDir, "image-import")),
+        dao = CanvasDatabase.open(context).canvasDao(),
+        preferences = context.getSharedPreferences("thinkcanvas.settings", Context.MODE_PRIVATE),
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val operations = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
@@ -66,6 +74,10 @@ class CanvasStore private constructor(context: Context) {
 
     private fun pinImages(assets: Set<String>) = imageAssets.pin(assets) { submit { collectImages() } }
 
+    /** Save paths release the pin and run collectImages() synchronously once in finally. */
+    private fun pinImagesForSave(snapshot: BoardSnapshot) =
+        imageAssets.pin(snapshot.images.map { it.assetId }.toSet())
+
     fun importImage(uri: Uri): Deferred<ImportedImageAsset> {
         val result = CompletableDeferred<ImportedImageAsset>()
         val id = UUID.randomUUID().toString()
@@ -82,7 +94,7 @@ class CanvasStore private constructor(context: Context) {
         check(operations.trySend {
             try {
                 if (result.isCancelled) throw kotlinx.coroutines.CancellationException()
-                val descriptor = resolver.openFileDescriptor(uri, "r", cancellation)
+                val descriptor = openFileDescriptor(uri, cancellation)
                     ?: error("画像を開けません")
                 val input = ParcelFileDescriptor.AutoCloseInputStream(descriptor)
                 stream.set(input)
@@ -231,7 +243,7 @@ class CanvasStore private constructor(context: Context) {
 
     fun save(boardId: Long, snapshot: BoardSnapshot): Deferred<Unit> {
         validateSnapshot(snapshot)
-        val pin = pinImages(snapshot.images.map { it.assetId }.toSet())
+        val pin = pinImagesForSave(snapshot)
         return submit {
             try { dao.replaceAll(boardId,
                 snapshot.texts.map { TextElementRow.fromModel(boardId, it) },
@@ -247,7 +259,7 @@ class CanvasStore private constructor(context: Context) {
         require(receipt.boardId == boardId)
         validateSnapshot(snapshot)
         val result = CompletableDeferred<Unit>()
-        val pin = pinImages(snapshot.images.map { it.assetId }.toSet())
+        val pin = pinImagesForSave(snapshot)
         check(operations.trySend {
             try { executeShareOperation(result) {
                 dao.replaceAllForShare(receipt,
