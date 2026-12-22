@@ -27,8 +27,9 @@ internal fun imageFixture(context: Context): File {
 
 internal fun seedImage(context: Context, description: String = "テスト画像"): ImageElement = runBlocking {
     val source = imageFixture(context)
+    val store = CanvasStore.get(context)
     try {
-        CanvasStore.get(context).importImage(Uri.fromFile(source)).await().use { imported ->
+        store.importImage(Uri.fromFile(source)).await().use { imported ->
             val image = ImageElement(assetId = imported.asset.assetId, x = 200f, y = 300f,
                 width = 200f, height = 100f, intrinsicWidth = 80, intrinsicHeight = 40, altText = description)
             val database = CanvasDatabase.open(context)
@@ -37,6 +38,11 @@ internal fun seedImage(context: Context, description: String = "テスト画像"
                 if (dao.board(1) == null) dao.putBoard(BoardRow())
                 dao.replaceAll(1, emptyList(), emptyList(), emptyList(), images = listOf(ImageElementRow.fromModel(1, image)))
             } finally { database.close() }
+            // importImage は取り込みの完了を返した後に、同じ IO actor の操作の中で未参照画像の回収を続ける。
+            // 回収は DB の参照を lock の外で読むため、この行の commit 前に読んだ回収が取り込みの pin を
+            // 返した後に lock を取ると、取り込んだ画像を消す。pin を持ったまま actor を一巡させ、
+            // commit 前に始まった回収を終わらせてから pin を返す（画像が既に無ければここで失敗する）。
+            store.withImageAssets(setOf(image.assetId)) { }
             showBoardOneAtStartup(context)
             image
         }

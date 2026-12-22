@@ -38,13 +38,24 @@ import androidx.compose.ui.platform.LocalResources
 import com.thinkcanvas.R
 import com.thinkcanvas.theme.CanvasPalette
 
+private const val DIMMED_IMAGE_ALPHA = 0.25f
+private const val DIMMED_BITMAP_ALPHA = 64
+private const val CURRENT_MATCH_FILL_ALPHA = 0.14f
+private const val OTHER_MATCH_FILL_ALPHA = 0.08f
+private const val OTHER_MATCH_STROKE_ALPHA = 0.7f
+private const val CURRENT_MATCH_STROKE_DP = 2f
+private const val OTHER_MATCH_STROKE_DP = 1.5f
+
 @Composable
 fun ImageElements(snapshot: BoardSnapshot, viewport: Viewport, projection: SemanticProjection,
                   selected: Set<String>, canvasSize: IntSize, resources: ImageResources?, enabled: Boolean,
                   onSelect: (String) -> Boolean, onAdd: (String) -> Boolean, onRemove: (String) -> Boolean,
                   onMove: (String, Float, Float) -> Boolean, onResize: (String, Float) -> Boolean,
                   onDelete: (String) -> Boolean, onDescribe: (String) -> Boolean,
-                  moving: Set<String> = emptySet()) {
+                  moving: Set<String> = emptySet(),
+                  searchMatches: Set<String> = emptySet(),
+                  currentMatchId: String? = null,
+                  searching: Boolean = false) {
     val strings = LocalResources.current
     val density = LocalDensity.current
     val visible = snapshot.images.filter { image ->
@@ -70,13 +81,29 @@ fun ImageElements(snapshot: BoardSnapshot, viewport: Viewport, projection: Seman
             val width = image.width * viewport.scale
             val height = image.height * viewport.scale
             val bitmap = keys[image.id]?.let { resources?.bitmap(it) }
-            if (bitmap == null) {
-                drawRect(CanvasPalette.ImagePlaceholder, Offset(x, y), Size(width, height))
-                drawLine(CanvasPalette.Muted, Offset(x, y), Offset(x + width, y + height))
-                drawLine(CanvasPalette.Muted, Offset(x + width, y), Offset(x, y + height))
-            } else drawContext.canvas.nativeCanvas.drawBitmap(bitmap, null, RectF(x, y, x + width, y + height),
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             val pickedUp = image.id in moving
+            val matched = image.id in searchMatches
+            val currentMatch = image.id == currentMatchId
+            val dimmed = searching && !matched && image.id !in selected && !pickedUp
+            if (bitmap == null) {
+                val alpha = if (dimmed) DIMMED_IMAGE_ALPHA else 1f
+                drawRect(CanvasPalette.ImagePlaceholder.copy(alpha = alpha), Offset(x, y), Size(width, height))
+                drawLine(CanvasPalette.Muted.copy(alpha = alpha), Offset(x, y), Offset(x + width, y + height))
+                drawLine(CanvasPalette.Muted.copy(alpha = alpha), Offset(x + width, y), Offset(x, y + height))
+            } else {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    if (dimmed) alpha = DIMMED_BITMAP_ALPHA
+                }
+                drawContext.canvas.nativeCanvas.drawBitmap(bitmap, null, RectF(x, y, x + width, y + height), paint)
+            }
+            if (matched) {
+                val fillAlpha = if (currentMatch) CURRENT_MATCH_FILL_ALPHA else OTHER_MATCH_FILL_ALPHA
+                val strokeColor = if (currentMatch) CanvasPalette.Vermilion
+                    else CanvasPalette.Vermilion.copy(alpha = OTHER_MATCH_STROKE_ALPHA)
+                val strokeDp = if (currentMatch) CURRENT_MATCH_STROKE_DP else OTHER_MATCH_STROKE_DP
+                drawRect(CanvasPalette.Vermilion.copy(alpha = fillAlpha), Offset(x, y), Size(width, height))
+                drawRect(strokeColor, Offset(x, y), Size(width, height), style = Stroke(strokeDp.dp.toPx()))
+            }
             if (pickedUp) drawRect(CanvasPalette.Vermilion.copy(alpha = .06f), Offset(x, y), Size(width, height))
             if (pickedUp || image.id in selected) drawRect(CanvasPalette.Vermilion, Offset(x, y), Size(width, height),
                 style = Stroke((if (pickedUp) 2.dp else 1.5.dp).toPx()))

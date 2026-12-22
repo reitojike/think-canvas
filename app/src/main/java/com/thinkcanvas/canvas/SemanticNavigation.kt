@@ -114,14 +114,22 @@ fun BoardSnapshot.semanticProjection(
 
 data class CanvasMatch(val id: String, val bounds: WorldBounds, val region: Boolean)
 
-fun BoardSnapshot.searchCanvas(query: String): List<CanvasMatch> {
+fun BoardSnapshot.searchCanvas(query: String, includeImages: Boolean = true): List<CanvasMatch> {
     val term = query.trim()
     if (term.isEmpty()) return emptyList()
+    val imageMatches = if (includeImages) {
+        images.asSequence()
+            .filter { it.altText.isNotBlank() && it.altText.contains(term, ignoreCase = true) }
+            .map { CanvasMatch(it.id, it.bounds(), false) }
+    } else {
+        emptySequence()
+    }
     return (texts.asSequence().filter { it.text.contains(term, ignoreCase = true) }
         .map { CanvasMatch(it.id, WorldBounds(it.x, it.y, it.x, it.y), false) } +
         shapes.asSequence().filter { it.kind == ShapeKind.REGION &&
             it.name.contains(term, ignoreCase = true) }
-            .map { CanvasMatch(it.id, it.bounds(), true) })
+            .map { CanvasMatch(it.id, it.bounds(), true) } +
+        imageMatches)
         .sortedWith(compareBy<CanvasMatch> { it.bounds.top }.thenBy { it.bounds.left }.thenBy { it.id })
         .toList()
 }

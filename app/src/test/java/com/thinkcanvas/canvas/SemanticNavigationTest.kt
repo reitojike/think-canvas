@@ -318,4 +318,125 @@ class SemanticNavigationTest {
         assertTrue(board.redo())
         assertEquals(saved, board.snapshot())
     }
+
+    private fun testImage(
+        id: String,
+        x: Float,
+        y: Float,
+        width: Float = 120f,
+        height: Float = 60f,
+    ) = ImageElement(
+        id = id,
+        assetId = "00000000-0000-4000-8000-000000000099",
+        x = x,
+        y = y,
+        width = width,
+        height = height,
+        intrinsicWidth = width.toInt(),
+        intrinsicHeight = height.toInt(),
+    )
+
+    @Test fun searchMatchesImageAltTextIgnoringCaseAndExcludesBlankAltText() {
+        val matched = testImage(
+            id = "00000000-0000-4000-8000-000000000001",
+            x = 50f, y = 40f, width = 120f, height = 60f,
+        ).copy(altText = "Whiteboard Sketch")
+        val padded = testImage(
+            id = "00000000-0000-4000-8000-000000000002",
+            x = 10f, y = 100f, width = 80f, height = 40f,
+        ).copy(altText = "  sketch note  ")
+        val empty = testImage(
+            id = "00000000-0000-4000-8000-000000000003",
+            x = 0f, y = 0f,
+        ).copy(altText = "")
+        val blankOnly = testImage(
+            id = "00000000-0000-4000-8000-000000000004",
+            x = 0f, y = 10f,
+        ).copy(altText = "   \t\n  ")
+        val snapshot = BoardSnapshot(images = listOf(padded, empty, blankOnly, matched))
+
+        val matches = snapshot.searchCanvas("SKETCH")
+        assertEquals(listOf(matched.id, padded.id), matches.map { it.id })
+        assertEquals(matched.bounds(), matches[0].bounds)
+        assertFalse(matches[0].region)
+        assertEquals(padded.bounds(), matches[1].bounds)
+        assertFalse(matches[1].region)
+
+        val blankSnapshot = BoardSnapshot(images = listOf(empty, blankOnly))
+        assertTrue(blankSnapshot.searchCanvas("").isEmpty())
+        assertTrue(blankSnapshot.searchCanvas("   ").isEmpty())
+        assertTrue(blankSnapshot.searchCanvas("\t").isEmpty())
+        assertTrue(snapshot.searchCanvas("SKETCH", includeImages = false).isEmpty())
+    }
+
+    @Test fun searchOrdersImagesWithTextsAndRegionsByTopLeftAndId() {
+        val topImage = testImage(
+            id = "00000000-0000-4000-8000-000000000010",
+            x = 200f, y = 10f, width = 100f, height = 50f,
+        ).copy(altText = "Alpha diagram")
+        val tiedFirstText = TextElement(
+            id = "00000000-0000-4000-8000-000000000001",
+            text = "alpha first", x = 30f, y = 50f,
+        )
+        val tiedImage = testImage(
+            id = "00000000-0000-4000-8000-000000000002",
+            x = 30f, y = 50f, width = 400f, height = 200f,
+        ).copy(altText = "ALPHA tied")
+        val tiedRegion = ShapeElement(
+            id = "00000000-0000-4000-8000-000000000003",
+            kind = ShapeKind.REGION, x = 30f, y = 50f, width = 200f, height = 150f,
+            name = "alpha region",
+        )
+        val rightImage = testImage(
+            id = "00000000-0000-4000-8000-000000000004",
+            x = 120f, y = 50f, width = 80f, height = 40f,
+        ).copy(altText = "alpha right")
+        val snapshot = BoardSnapshot(
+            texts = listOf(tiedFirstText),
+            shapes = listOf(tiedRegion),
+            images = listOf(rightImage, tiedImage, topImage),
+        )
+
+        val matches = snapshot.searchCanvas("alpha")
+        assertEquals(
+            listOf(topImage.id, tiedFirstText.id, tiedImage.id, tiedRegion.id, rightImage.id),
+            matches.map { it.id },
+        )
+        assertEquals(tiedImage.bounds(), matches[2].bounds)
+        assertFalse(matches[2].region)
+        assertTrue(matches[3].region)
+
+        val focused = Viewport(scale = .25f).focusMatch(matches[2], 400f, 800f)
+        assertEquals(.8f, focused.scale, .0001f)
+        val (centerX, centerY) = focused.screenToWorld(200f, 800f * .36f)
+        assertEquals(tiedImage.bounds().center.x, centerX, .0001f)
+        assertEquals(tiedImage.bounds().center.y, centerY, .0001f)
+    }
+
+    @Test fun farViewKeepsSearchMatchedImageEvenWhenSmallOrInsideCollapsedRegion() {
+        val smallImage = testImage(
+            id = "00000000-0000-4000-8000-000000000021",
+            x = 10f, y = 10f, width = 40f, height = 40f,
+        ).copy(altText = "small diagram")
+        val region = ShapeElement(
+            id = "region", kind = ShapeKind.REGION,
+            x = 200f, y = 0f, width = 200f, height = 200f, name = "Group",
+        )
+        val insideImage = testImage(
+            id = "00000000-0000-4000-8000-000000000022",
+            x = 220f, y = 20f, width = 100f, height = 100f,
+        ).copy(altText = "diagram inside")
+        val snapshot = BoardSnapshot(shapes = listOf(region), images = listOf(smallImage, insideImage))
+
+        val far = snapshot.semanticProjection(.25f, 14f)
+        assertEquals(SemanticTier.FAR, far.tier)
+        assertFalse(far.visible(smallImage.id))
+        assertFalse(far.visible(insideImage.id))
+
+        val matchIds = snapshot.searchCanvas("diagram").map { it.id }.toSet()
+        assertEquals(setOf(smallImage.id, insideImage.id), matchIds)
+        val kept = snapshot.semanticProjection(.25f, 14f, matchIds)
+        assertTrue(kept.visible(smallImage.id))
+        assertTrue(kept.visible(insideImage.id))
+    }
 }

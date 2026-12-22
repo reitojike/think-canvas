@@ -60,6 +60,7 @@
 - **FR-008**: editor・ツール終了の共通cleanupはfocus/IME・preview・該当chrome boundsを除去する。modeごとの確定・破棄と保存の責務を共通cleanupへ移さない。
 - **FR-009**: Activity再生成・focus lossのみで確定・破棄しない。編集・確認対象・armed toolを保持し、進行中pointerのpreviewだけを取り消す。
 - **FR-010**: 終了操作は支援技術から到達可能で、確認ボタンは操作結果を明示する。狭い画面・大きい文字でも確認と継続に到達できる。
+- **FR-011**: ハードウェアキーボードの Esc（修飾キーなし）は Back と同じ処理を呼び、FR-007 の優先順で一回に一段階だけ戻す。新しい段階は追加しない。テキスト・囲み名・代替テキストの入力欄または検索欄が開いている間はキャンバスで処理せず、入力欄と system のキー処理に任せる（[Spec 001](../001-canvas-foundation/spec.md) FR-018）。
 
 ### Key Entities
 
