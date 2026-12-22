@@ -7,21 +7,24 @@
   - [009: 画面外対象の方向インジケーター](../../specs/009-offscreen-direction-indicators/spec.md)
   - [010: 視点履歴と編集変更の表示補助](../../specs/010-viewport-history/spec.md)
   - [011: Android共有からテキストを取り込む](../../specs/011-share-text/spec.md)
-- **対象外**: Switch Access や音声入力への全面的な対応。自由配置キャンバス上の読み上げ順序の規則など仕様の判断が要る論点は、この確認表では決定せず、実機確認での観察事実として記録します。
+- **対象外**: Switch Access や音声入力への全面的な対応。自由配置キャンバス上の読み上げ順序の規則など仕様の判断が要る論点は、この確認表では決定せず、実機確認での観察事実として Issue / PR に記録します。
 - **手順**: 実機での確認手順（下書き）は [Android 実機確認（TalkBack 節）](device-verification.md#talkback-で実機確認する下書き) を参照します。
 
 ## 実機確認の記録情報
 
-実機確認を実施したら、以下を記入し、下の確認表の「実機確認の結果」欄を更新します。
+この確認表は、再利用する要件一覧と確認の観点を置くものです。検証の記録はこのファイルに書き込まず、
+[Issue #236](https://github.com/reitojike/think-canvas/issues/236) または該当する pull request に記録します。
 
-| 項目 | 記録 |
-| --- | --- |
-| 実施日 | 未実施 |
-| 端末機種 | 未記入 |
-| Android バージョン | 未記入 |
-| TalkBack バージョン | 未記入 |
-| 確認ビルド（APK 種別 / commit） | 未記入 |
-| 実施者 | 未記入 |
+- 静的照合の記録: 下の表の「静的照合の結果」欄は、実機確認の重点を選ぶための作成時点の照合内容です。
+  照合の記録と、その後の見直しは Issue / PR で扱い、この欄を検証記録として更新し続けません。
+- 実機確認の記録: 実機確認を実施したら、次の項目と要件 ID ごとの合否・観察内容を Issue / PR に記録します。
+  下の表の「実機確認の結果」欄は「未確認」のまま更新しません。
+  - 実施日
+  - 端末機種
+  - Android バージョン
+  - TalkBack バージョン
+  - 確認ビルド（APK 種別 / commit）
+  - 実施者
 
 ## 静的照合の凡例
 
@@ -33,7 +36,7 @@
 ## 要件ごとの確認表
 
 > [!NOTE]
-> 本表は Issue #236 で未確認注記が残る 4 つの Living Spec（007 / 009 / 010 / 011）の要件を集約しています。一周フロー（作成 → 編集 → 移動 → 検索 → 共有 → ボード管理）のうち「ボード管理」の CRUD 操作自体はこれら 4 spec の直接の記述範囲外ですが、実機確認では一周フローの一部として通しで確認し、結果を記録します。
+> 本表は Issue #236 で未確認注記が残る 4 つの Living Spec（007 / 009 / 010 / 011）の要件を集約しています。一周フロー（作成 → 編集 → 移動 → 検索 → 共有 → ボード管理）のうち「ボード管理」の CRUD 操作自体はこれら 4 spec の直接の記述範囲外ですが、実機確認では一周フローの一部として通しで確認し、結果を Issue / PR に記録します。「実機確認の結果」欄は結果を書き込む欄ではなく、常に「未確認」のままとします（結果は Issue / PR を参照します）。
 
 | 要件ID | 出典 | 要件の内容 | 一周フロー上の対応操作 | 静的照合の結果 | 実機確認の結果 | 備考 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -45,7 +48,7 @@
 | `007-06` | `specs/007-neutral-canvas-interaction/spec.md` L59（FR-007）、L81（Assumptions） | system Back の一段階優先順（保存guard → 標準modal → 破棄確認 → text/囲み名editor → context menu → 検索 → active tool/preview → 展開tool → 選択 → ボード一覧）が TalkBack 利用時の戻る操作でも維持されること。 | 編集 | **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L914-955（`BackHandler`）<br>テスト: `app/src/androidTest/java/com/thinkcanvas/canvas/NeutralInteractionTest.kt` L252-523（`GLOBAL_ACTION_BACK` および `onBackPressedDispatcher` で各段階を検証）, `app/src/androidTest/java/com/thinkcanvas/canvas/ConditionalChromeLifecycleTest.kt` L591-594, L1639-1642 | 未確認 | 一段階終了の最終段はボード管理（ボード一覧）への復帰。実機 TalkBack の戻るジェスチャー／ナビゲーションバー戻るボタンで意図せず複数段進まないか確認する。 |
 | `009-01` | `specs/009-offscreen-direction-indicators/spec.md` L30（US1 AS2）、L81（FR-009）、L87（Key Entities）、L96（SC-004） | 検索結果の画面外方向インジケーターが「現在の検索結果（番号と対象名）」を識別できる読み上げ情報と移動 action を持ち、操作で現在の検索結果へ視点移動して表示が消えること。 | 検索 | **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L456-458, L802-810, L2311-2334（`clickable(role = Role.Button, onClickLabel = ...)`, `contentDescription`, 矢印の `clearAndSetSemantics`）、`app/src/main/res/values/strings.xml` L107（`canvas_indicator_search`）<br>テスト: `app/src/androidTest/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L278-299, L349-390（`searchIndicatorReturnsToCurrentResultWithoutMutation`, `searchAndSelectionDeduplicateAndKeepStableAccessibleOrder`, `nativePinchAndPanUpdateIndicatorsAcrossSemanticTiers`） | 未確認 | `contentDescription` と `onClickLabel` に同一文言（「現在の検索結果、1件目、…へ移動」）が設定されているため、TalkBack の操作ヒント読み上げが冗長にならないか実機で確認する。 |
 | `009-02` | `specs/009-offscreen-direction-indicators/spec.md` L44-45（US2 AS2-3）、L81（FR-009）、L87（Key Entities）、L96（SC-004） | 選択対象の画面外方向インジケーターが「選択対象（種類または個数）」を識別できる読み上げ情報と移動 action を持ち、単一・複数選択の対象へ到達できること。 | 移動 | **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L436-464, L811-824, L2311-2334、`app/src/main/res/values/strings.xml` L101-109（`canvas_target_*`, `canvas_indicator_selection_single`, `canvas_indicator_selection_group`）<br>テスト: `app/src/androidTest/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L319-346（`singleSelectionFamiliesNavigateWithoutHistoryOrSaving`: text/shape/region/ink/arrow, `multiSelectionHasOneIndicatorAndRetainsRelativeGeometry`: 3個選択） | 未確認 | 画像の単一選択時は `altText` または「画像」を返す実装があるが、`OffscreenIndicatorsTest.kt` L319 の単一選択一覧には画像ケースが含まれていない。実機でも確認対象に含める。 |
-| `009-03` | `specs/009-offscreen-direction-indicators/spec.md` L44（US2 AS2）、L81（FR-009）、L96（SC-004） | 検索結果と選択対象の両方が画面外にある場合（最大 2 個）、位置だけでなく意味で識別でき、検索 → 選択の安定順と対象の同一性を保つ安定した key を持つこと（同じ単一要素は検索表示 1 個へ統合）。 | 検索 | **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/OffscreenIndicators.kt` L50-56（`distinctBy { it.kind }.sortedBy { it.kind.ordinal }`, 同一単一要素の統合）、`app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L2312-2327（`isTraversalGroup = true`, `key(layout.target.kind)`, `traversalIndex = layout.target.kind.ordinal.toFloat()`）<br>テスト: `app/src/test/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L161-196、`app/src/androidTest/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L349-369（`TraversalIndex` `0f`/`1f`・重複統合を確認） | 未確認 | Compose の `isTraversalGroup` / `traversalIndex` が実機 TalkBack の左右スワイプ順で確実に「検索 → 選択」になるか実機で確認する。 |
+| `009-03` | `specs/009-offscreen-direction-indicators/spec.md` L44（US2 AS2）、L81（FR-009）、L96（SC-004） | 検索結果と選択対象の両方が画面外にある場合（最大 2 個）、位置だけでなく意味で識別でき、検索 → 選択の安定順と対象の同一性を保つ安定した key を持つこと（同じ単一要素は検索表示 1 個へ統合）。 | 検索 | **内訳により判定が分かれる（行全体は充足扱いにしない）**<br>(a) 意味による識別・検索 → 選択の安定順・同一単一要素の統合: **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/OffscreenIndicators.kt` L50-56（`distinctBy { it.kind }.sortedBy { it.kind.ordinal }`, 同一単一要素の統合）、`app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L2312-2327（`isTraversalGroup = true`, `traversalIndex = layout.target.kind.ordinal.toFloat()`, 種類別の `contentDescription`）<br>テスト: `app/src/test/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L161-196、`app/src/androidTest/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L349-369（「現在の検索結果、」「選択対象、」の読み上げ文言、`TraversalIndex` `0f`/`1f`・重複統合を確認）<br>(b) 対象の同一性を保つ安定した key: **未確認**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L2314 の `key(layout.target.kind)` は種類（検索／選択）による key で、安定順と同じ値に基づく。FR-009 の「安定順とは別に、対象の同一性を保つ安定した key」に当たるかは静的照合では判定できない。<br>テスト: 対象が入れ替わったときに key と indicator の同一性が保たれることを確かめるテストは見当たらない | 未確認 | Compose の `isTraversalGroup` / `traversalIndex` が実機 TalkBack の左右スワイプ順で確実に「検索 → 選択」になるか実機で確認する。(b) の安定した key は実機確認だけでは判定しにくいため、要件の解釈と実装・テストの不足として Issue / PR で扱う。 |
 | `009-04` | `specs/009-offscreen-direction-indicators/spec.md` L64（Edge Cases）、L75（FR-003） | 方向インジケーターが 48dp 以上の touch 領域を持ち、既存 chrome や他インジケーターと重ならず、安全な領域不足時は検索を優先して省略すること。 | 移動 | **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/OffscreenIndicators.kt` L37-101（`radius = 24f * density`, `gap = 8f * density`, 障害物回避・検索優先省略）、`app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L465-478, L2319（`Modifier.size(48.dp)`）<br>テスト: `app/src/test/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L78-92, L118-132, L198-246、`app/src/androidTest/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L285-289, L363 | 未確認 | 同方向に 2 個出現した状態や狭小画面での視認・TalkBack フォーカス重なりなしを実機で確認する。 |
 | `009-05` | `specs/009-offscreen-direction-indicators/spec.md` L58（US3 AS2）、L79（FR-007） | editor / modal / menu / IME / 作成 tool / 展開 palette / interaction preview / 保存 block 中は方向インジケーターの表示とアクセシビリティ操作を抑止し、stale な移動 action も拒否すること。 | 編集 | **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L416-427（`neutralNavigationAllowed()`, `baseNavigationAllowed()`, `indicatorsAllowed()`）, L802-804（`navigateIndicator` のライブ再検証）<br>テスト: `app/src/androidTest/java/com/thinkcanvas/canvas/OffscreenIndicatorsTest.kt` L405-539（`editorAndCreationToolSuppressIndicatorsAndRestoreOnlyCurrentTargets`, `saveBlockRejectsStaleNavigationBeforeRecomposition`, `recreationDoesNotRestoreStaleTargetsOrHitRegions`, `movePreviewSuppressesIndicatorUntilNativeCancelReleasesOwner`, `pendingAcknowledgementAndRemovedTargetRejectSameTurnStaleActions`） | 未確認 | 編集やツール展開中に TalkBack スワイプで消えたはずのインジケーターへフォーカスが残らないか実機で確認する。 |
 | `010-01` | `specs/010-viewport-history/spec.md` L55（US3 AS4）、L78（FR-009）、L113（Navigation contract） | 視点履歴 control（「前の視点へ戻る」「次の視点へ進む」）が独立 Button・48dp 以上・方向別 disabled・履歴なし時非表示として倍率付近に条件表示され、名称・action・semantics が編集 Undo/Redo（「戻す」「進む」）と区別されること。 | 移動 | **実装あり・テストあり**<br>実装: `app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt` L428-429, L2443-2453（編集「戻す」「進む」）, L2555-2562, L2869-2889（`CanvasViewHistoryControl`: `IconButton` 48dp・`enabled`・`contentDescription`）、`app/src/main/res/values/strings.xml` L18-19, L142-143<br>テスト: `app/src/androidTest/java/com/thinkcanvas/canvas/ViewportHistoryInteractionTest.kt` L496-540, L633-641（48dp・`Disabled`、注: `@FlakyTest(bugId = 106)`）, `app/src/androidTest/java/com/thinkcanvas/canvas/ConditionalChromeLifecycleTest.kt` L1632-1674（履歴なし時非表示・48dp・`AccessibilityNodeInfo` 検証） | 未確認 | `CanvasViewHistoryControl` の `IconButton` 内の `Text("←")` / `Text("→")` に `clearAndSetSemantics` が付いておらず、TalkBack で「前の視点へ戻る」に続いて矢印記号が読み上げられないか実機で確認する（編集「戻す」「進む」の `↶`/`↷` も同様）。 |

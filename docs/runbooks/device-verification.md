@@ -146,7 +146,7 @@ PR debug 固定署名の初回インストールと 2 run 間の上書き更新�
 ### 事前準備と TalkBack の有効化
 
 1. 上記「端末で確認する」の手順で、確認対象のビルド（PR debug APK または internal pre-release）を実機にインストールし、起動できる状態にします。
-2. [TalkBack 確認表](talkback-checklist.md) の「実機確認の記録情報」に、実施日・端末機種・Android バージョン・TalkBack バージョン・対象ビルド（APK 種別 / commit）を控えます。
+2. [TalkBack 確認表](talkback-checklist.md) の「実機確認の記録情報」に挙げた項目（実施日・端末機種・Android バージョン・TalkBack バージョン・対象ビルド（APK 種別 / commit）・実施者）を控え、下記「結果の記録先」の Issue / PR に記録します。確認表のファイルには書き込みません。
 3. Android の設定から TalkBack を有効化します（例: **設定 → ユーザー補助 → TalkBack**）。確認中にオン／オフを切り替えやすいよう、音量キー同時押し等のショートカットを有効にしておくと便利です。
 4. 確認に使う基本操作（左右スワイプでフォーカス移動、ダブルタップで選択項目を実行、2 本指操作でキャンバス移動／スクロール、システム戻る操作）が端末で動作することを確かめます。
 
@@ -175,5 +175,6 @@ TalkBack を有効にした状態で、次の 6 段階を順に一周します�
 
 ### 結果の記録先
 
-- 各要件の合否と観察内容（読み上げ文言の違和感、フォーカス迷子、到達不可など）は、[TalkBack 確認表](talkback-checklist.md) の「実機確認の結果」欄および「備考」欄に記録します。
-- 一周確認の全体サマリ、確認環境、見つかった不足の一覧と機能ごとの Issue 分割は [Issue #236](https://github.com/reitojike/think-canvas/issues/236) に記録します。
+- 検証の記録はリポジトリに残さず、[Issue #236](https://github.com/reitojike/think-canvas/issues/236) または該当する pull request に記録します。[TalkBack 確認表](talkback-checklist.md) は再利用する要件一覧と確認の観点として使い、「実機確認の結果」欄・「備考」欄・「静的照合の結果」欄へ結果を書き込みません。
+- 各要件の合否と観察内容（読み上げ文言の違和感、フォーカス迷子、到達不可など）は、確認表の要件 ID を添えて Issue / PR に記録します。
+- 一周確認の全体サマリ、確認環境、見つかった不足の一覧と機能ごとの Issue 分割も [Issue #236](https://github.com/reitojike/think-canvas/issues/236) に記録します。
