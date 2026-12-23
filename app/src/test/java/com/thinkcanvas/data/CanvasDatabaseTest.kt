@@ -115,7 +115,8 @@ class CanvasDatabaseTest {
 
         val database = Room.databaseBuilder<CanvasDatabase>(file.absolutePath)
             .setDriver(BundledSQLiteDriver())
-            .addMigrations(CanvasDatabase.MIGRATION_1_2, CanvasDatabase.MIGRATION_2_3, CanvasDatabase.MIGRATION_3_4)
+            .addMigrations(CanvasDatabase.MIGRATION_1_2, CanvasDatabase.MIGRATION_2_3, CanvasDatabase.MIGRATION_3_4,
+                CanvasDatabase.MIGRATION_4_5)
             .build()
         assertEquals("既存ボード", database.canvasDao().board(1)?.name)
         assertEquals("既存の考え", database.canvasDao().elements(1).single().text)
@@ -123,11 +124,12 @@ class CanvasDatabaseTest {
         assertEquals(emptyList<InkStrokeRow>(), database.canvasDao().inkStrokes(1))
         assertEquals(null, database.canvasDao().shareReceipt("request"))
         database.close()
+        assertBoardIndices(file.absolutePath)
         file.delete()
     } }
 
     @Test
-    fun versionTwoAndThreeMigrationsPreserveAllTablesAndExistingReceipt() { for (version in 2..3) runBlocking {
+    fun versionTwoThroughFourMigrationsPreserveAllTablesAndExistingReceipt() { for (version in 2..4) runBlocking {
         val file = Files.createTempFile("think-canvas-migration-v2-", ".db").toFile()
         file.delete()
         val legacy = BundledSQLiteDriver().open(file.absolutePath)
@@ -141,16 +143,23 @@ class CanvasDatabaseTest {
         legacy.execSQL("INSERT INTO spatial_elements VALUES ('shape', 1, 'RECTANGLE', 1, 2, 30, 40, 'INK', '')")
         legacy.execSQL("INSERT INTO arrow_elements VALUES ('arrow', 1, 'text', 0.5, 0.5, NULL, NULL, NULL, NULL, NULL, 80, 90, 0)")
         legacy.execSQL("INSERT INTO ink_strokes VALUES ('ink', 1, 'ink-group', 0, 'PEN', 1, 2, 'TOUCH', X'00')")
-        if (version == 3) {
+        if (version >= 3) {
             legacy.execSQL("CREATE TABLE share_import_receipts (requestId TEXT NOT NULL, boardId INTEGER NOT NULL, elementId TEXT NOT NULL, PRIMARY KEY(requestId))")
             legacy.execSQL("INSERT INTO share_import_receipts VALUES ('request', 1, 'text')")
+        }
+        if (version == 4) {
+            legacy.execSQL("""CREATE TABLE image_elements (id TEXT NOT NULL PRIMARY KEY, boardId INTEGER NOT NULL,
+                assetId TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, width REAL NOT NULL, height REAL NOT NULL,
+                intrinsicWidth INTEGER NOT NULL, intrinsicHeight INTEGER NOT NULL, altText TEXT NOT NULL)""")
+            legacy.execSQL("INSERT INTO image_elements VALUES ('photo', 1, 'asset', 1, 2, 30, 40, 300, 400, '猫')")
         }
         legacy.execSQL("PRAGMA user_version = $version")
         legacy.close()
 
         val database = Room.databaseBuilder<CanvasDatabase>(file.absolutePath)
             .setDriver(BundledSQLiteDriver())
-            .addMigrations(CanvasDatabase.MIGRATION_1_2, CanvasDatabase.MIGRATION_2_3, CanvasDatabase.MIGRATION_3_4)
+            .addMigrations(CanvasDatabase.MIGRATION_1_2, CanvasDatabase.MIGRATION_2_3, CanvasDatabase.MIGRATION_3_4,
+                CanvasDatabase.MIGRATION_4_5)
             .build()
         val dao = database.canvasDao()
         assertEquals("v2 board", dao.board(1)?.name)
@@ -158,12 +167,34 @@ class CanvasDatabaseTest {
         assertEquals("shape", dao.spatialElements(1).single().id)
         assertEquals("arrow", dao.arrows(1).single().id)
         assertEquals("ink", dao.inkStrokes(1).single().id)
-        assertEquals(if (version == 3) ShareImportReceiptRow("request", 1, "text") else null,
+        assertEquals(if (version >= 3) ShareImportReceiptRow("request", 1, "text") else null,
             dao.shareReceipt("request"))
-        assertTrue(dao.images(1).isEmpty())
+        if (version == 4) {
+            assertEquals(ImageElementRow("photo", 1, "asset", 1f, 2f, 30f, 40f, 300, 400, "猫"), dao.images(1).single())
+        } else {
+            assertTrue(dao.images(1).isEmpty())
+        }
         database.close()
+        assertBoardIndices(file.absolutePath)
         file.delete()
     } }
+
+    private fun assertBoardIndices(path: String) {
+        BundledSQLiteDriver().open(path).use { db ->
+            db.prepare("PRAGMA user_version").use {
+                assertTrue(it.step())
+                assertEquals(5L, it.getLong(0))
+            }
+            val tables = listOf("text_elements", "spatial_elements", "arrow_elements", "ink_strokes", "image_elements")
+            for (table in tables) {
+                db.prepare("PRAGMA index_info(index_${table}_boardId)").use {
+                    assertTrue(table, it.step())
+                    assertEquals("boardId", it.getText(2))
+                    assertFalse(it.step())
+                }
+            }
+        }
+    }
 
     @Test
     fun shareSaveRollbackLeavesBoardContentAndReceiptUnchanged() { runBlocking {

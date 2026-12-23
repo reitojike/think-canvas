@@ -7,13 +7,14 @@
 ## 永続データと移行
 
 [CanvasDatabase](../../app/src/main/java/com/thinkcanvas/data/CanvasDatabase.kt) は Room 3 と
-AndroidSQLiteDriver を使い、`thinkcanvas.db` を開きます。現行 schema は v4 で、
+AndroidSQLiteDriver を使い、`thinkcanvas.db` を開きます。現行 schema は v5 で、
 `boards`、`text_elements`、`spatial_elements`、`arrow_elements`、`ink_strokes`、
 `share_import_receipts`、`image_elements` を持ちます。列・型の正本はこの実装と
 [export済みschema](../../app/schemas/)です。
 
 - v1→v2 は Ink、v2→v3 は取り込みの完了receipt、v3→v4 は画像要素の表を追加します。
-  `open` は3つのmigrationを登録し、破壊的な再作成へのfallbackを設定しません。
+  v4→v5 は文字・図形・矢印・Ink・画像の各表に `boardId` 索引を追加します。外部キーは設けません。
+  `open` は4つのmigrationを登録し、破壊的な再作成へのfallbackを設定しません。
 - 初期資料の「単一ボード」「四表」「schema v1/v2」は当時の範囲です。現在の保存範囲や
   現在のインストールからの更新手順として使いません。
 - 各要素行は `boardId` を持ちます。文字・図形・矢印・Ink・画像は同じ
@@ -41,6 +42,7 @@ AndroidSQLiteDriver を使い、`thinkcanvas.db` を開きます。現行 schema
 設定commitをその順序列に通します。`save(boardId, snapshot)` は対象IDとsnapshotを受け取り、
 画面の現在選択先から保存先を再解釈しません。
 
+- 一覧ではボードと5種類の要素を各1回読み、要素を行順のまま `boardId` でまとめます。
 - `BoardSnapshot` は確定済みの文字・図形・矢印・Ink・画像です。viewport、選択、入力中の
   editor draftはDBの要素行と別です。
 - [BoardState](../../app/src/main/java/com/thinkcanvas/canvas/BoardState.kt) のUndo/Redoは

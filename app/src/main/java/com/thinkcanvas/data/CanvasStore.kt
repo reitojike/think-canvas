@@ -190,7 +190,21 @@ class CanvasStore internal constructor(
     fun clearShareCheckpoint(record: ShareImportCheckpoint): Deferred<Unit> = submit { record.write(null) }
 
     suspend fun boardsWithContent(): List<StoredBoard> = submit {
-        dao.boards().map { read(it) }
+        val boards = dao.boards()
+        val texts = dao.allTexts().groupBy { it.boardId }
+        val shapes = dao.allShapes().groupBy { it.boardId }
+        val arrows = dao.allArrows().groupBy { it.boardId }
+        val ink = dao.allInkStrokes().groupBy { it.boardId }
+        val images = dao.allImages().groupBy { it.boardId }
+        boards.map { board ->
+            StoredBoard(board, BoardSnapshot(
+                texts = texts[board.id].orEmpty().map { it.toModel() },
+                shapes = shapes[board.id].orEmpty().map { it.toModel() },
+                arrows = arrows[board.id].orEmpty().map { it.toModel() },
+                ink = InkStrokeRow.toElements(ink[board.id].orEmpty()),
+                images = images[board.id].orEmpty().map { it.toModel() },
+            ))
+        }
     }.await()
 
     suspend fun savedBoard(boardId: Long): StoredBoard? = submit {

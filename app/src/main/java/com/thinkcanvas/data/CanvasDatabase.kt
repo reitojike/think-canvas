@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.PrimaryKey
@@ -24,7 +25,7 @@ import com.thinkcanvas.canvas.ShapeKind
 import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.canvas.ImageElement
 
-@Entity(tableName = "image_elements")
+@Entity(tableName = "image_elements", indices = [Index("boardId")])
 data class ImageElementRow(
     @PrimaryKey val id: String,
     val boardId: Long,
@@ -60,7 +61,7 @@ data class ShareImportReceiptRow(
     val elementId: String,
 )
 
-@Entity(tableName = "text_elements")
+@Entity(tableName = "text_elements", indices = [Index("boardId")])
 data class TextElementRow(
     @PrimaryKey val id: String,
     val boardId: Long,
@@ -85,7 +86,7 @@ data class TextElementRow(
     }
 }
 
-@Entity(tableName = "spatial_elements")
+@Entity(tableName = "spatial_elements", indices = [Index("boardId")])
 data class SpatialElementRow(
     @PrimaryKey val id: String,
     val boardId: Long,
@@ -107,7 +108,7 @@ data class SpatialElementRow(
     }
 }
 
-@Entity(tableName = "arrow_elements")
+@Entity(tableName = "arrow_elements", indices = [Index("boardId")])
 data class ArrowElementRow(
     @PrimaryKey val id: String,
     val boardId: Long,
@@ -159,6 +160,21 @@ data class ArrowElementRow(
 
 @Dao
 interface CanvasDao {
+    @Query("SELECT * FROM text_elements ORDER BY rowid")
+    suspend fun allTexts(): List<TextElementRow>
+
+    @Query("SELECT * FROM spatial_elements ORDER BY rowid")
+    suspend fun allShapes(): List<SpatialElementRow>
+
+    @Query("SELECT * FROM arrow_elements ORDER BY rowid")
+    suspend fun allArrows(): List<ArrowElementRow>
+
+    @Query("SELECT * FROM ink_strokes ORDER BY rowid")
+    suspend fun allInkStrokes(): List<InkStrokeRow>
+
+    @Query("SELECT * FROM image_elements ORDER BY rowid")
+    suspend fun allImages(): List<ImageElementRow>
+
     @Query("SELECT * FROM image_elements WHERE boardId = :boardId ORDER BY rowid")
     suspend fun images(boardId: Long): List<ImageElementRow>
 
@@ -331,13 +347,20 @@ interface CanvasDao {
 @Database(
     entities = [BoardRow::class, TextElementRow::class, SpatialElementRow::class,
         ArrowElementRow::class, InkStrokeRow::class, ShareImportReceiptRow::class, ImageElementRow::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class CanvasDatabase : RoomDatabase() {
     abstract fun canvasDao(): CanvasDao
 
     companion object {
+        val MIGRATION_4_5 = Migration(4, 5) { connection ->
+            val tables = listOf("text_elements", "spatial_elements", "arrow_elements", "ink_strokes", "image_elements")
+            tables.forEach { table ->
+                connection.execSQL("CREATE INDEX index_${table}_boardId ON $table (boardId)")
+            }
+        }
+
         val MIGRATION_3_4 = Migration(3, 4) { connection ->
             connection.execSQL("""CREATE TABLE IF NOT EXISTS `image_elements` (
                 `id` TEXT NOT NULL, `boardId` INTEGER NOT NULL, `assetId` TEXT NOT NULL,
@@ -364,6 +387,7 @@ abstract class CanvasDatabase : RoomDatabase() {
             context.applicationContext,
             CanvasDatabase::class.java,
             "thinkcanvas.db",
-        ).setDriver(AndroidSQLiteDriver()).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        ).setDriver(AndroidSQLiteDriver())
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
     }
 }

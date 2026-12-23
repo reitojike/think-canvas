@@ -2,6 +2,14 @@ package com.thinkcanvas.data
 
 import android.content.SharedPreferences
 import androidx.room3.Room
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteStatement
+import com.thinkcanvas.canvas.ArrowElement
+import com.thinkcanvas.canvas.ArrowEnd
+import com.thinkcanvas.canvas.ShapeElement
+import com.thinkcanvas.canvas.ShapeKind
+import com.thinkcanvas.canvas.TextElement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.canvas.ImageElement
@@ -41,15 +49,19 @@ class CanvasStoreTest {
             writeBytes(byteArrayOf(1, 2, 3))
         }
 
-    private fun openFixture(rootDir: File): Fixture {
+    private fun openFixture(
+        rootDir: File,
+        driver: SQLiteDriver = BundledSQLiteDriver(),
+        boardCount: Int = 1,
+    ): Fixture {
         val dbFile = File(rootDir, "thinkcanvas.db")
         val assetsDir = File(rootDir, "image-assets")
         val checkpointDir = File(rootDir, "image-import")
         val database = Room.databaseBuilder<CanvasDatabase>(dbFile.absolutePath)
-            .setDriver(BundledSQLiteDriver())
+            .setDriver(driver)
             .build()
         val realDao = database.canvasDao()
-        runBlocking { realDao.putBoard(BoardRow(id = 1L)) }
+        runBlocking { for (id in 1..boardCount) realDao.putBoard(BoardRow(id = id.toLong())) }
 
         val collectCount = AtomicInteger(0)
         val boardGate = AtomicReference<Pair<CompletableDeferred<Unit>, CompletableDeferred<Unit>>?>(null)
@@ -96,6 +108,61 @@ class CanvasStoreTest {
         intrinsicWidth = 400,
         intrinsicHeight = 200,
     )
+
+    @Test
+    fun listMatchesIndividualReadsInSixSelectsWithEmptyAndPopulatedBoards() {
+        val selects = AtomicInteger()
+        val driver = object : SQLiteDriver {
+            override fun open(fileName: String): SQLiteConnection {
+                val connection = BundledSQLiteDriver().open(fileName)
+                return object : SQLiteConnection by connection {
+                    override fun prepare(sql: String): SQLiteStatement {
+                        val statement = connection.prepare(sql)
+                        if (!sql.startsWith("SELECT", ignoreCase = true)) return statement
+                        // Room は準備済み文を再利用するため、空の結果を含めて実行ごとの最初の step を数える。
+                        return object : SQLiteStatement by statement {
+                            private var started = false
+
+                            override fun step(): Boolean {
+                                if (!started) selects.incrementAndGet()
+                                started = true
+                                return statement.step()
+                            }
+
+                            override fun reset() {
+                                statement.reset()
+                                started = false
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (count in listOf(1, 20)) {
+            val root = Files.createTempDirectory("board-list").toFile()
+            openFixture(root, driver, count).use { fixture ->
+                runBlocking {
+                    val store = fixture.store
+                    for (id in 1L until count.toLong()) {
+                        val image = imageElement()
+                        store.save(id, BoardSnapshot(
+                            texts = listOf("後", "前").map { TextElement(text = "$id$it", x = 1f, y = 2f) },
+                            shapes = listOf(ShapeElement(kind = ShapeKind.RECTANGLE,
+                                x = 1f, y = 2f, width = 50f, height = 60f)),
+                            arrows = listOf(ArrowElement(
+                                from = ArrowEnd.Attached(image.id, 1f, .5f), to = ArrowEnd.Free(30f, 40f))),
+                            images = listOf(image),
+                        )).await()
+                    }
+                    val expected = store.boards().map { store.savedBoard(it.id) }
+                    selects.set(0)
+                    val listed = store.boardsWithContent()
+                    assertEquals(expected, listed)
+                    assertEquals(6, selects.get())
+                }
+            }
+        }
+    }
 
     @Test
     fun saveCollectsImagesOnceAndReclaimsUnreferencedAssets() {

@@ -7,6 +7,7 @@ import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.StrokeInput
 import androidx.ink.strokes.StrokeInputBatch
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import com.thinkcanvas.canvas.InkElement
 import com.thinkcanvas.canvas.InkInputType
@@ -16,7 +17,7 @@ import com.thinkcanvas.canvas.InkStroke
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-@Entity(tableName = "ink_strokes")
+@Entity(tableName = "ink_strokes", indices = [Index("boardId")])
 data class InkStrokeRow(
     @PrimaryKey val id: String,
     val boardId: Long,
