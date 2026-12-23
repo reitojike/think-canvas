@@ -20,6 +20,7 @@ jobs:
       contents: read
       issues: write
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,21 +28,9 @@ jobs:
           persist-credentials: false
       - name: exact identity receipt を確認
         run: python3 scripts/check-android-test-suites.py validate --suite quarantine --receipt-out "$RUNNER_TEMP/android-quarantine-receipt.json"
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup-android-gradle
         with:
-          distribution: temurin
-          java-version: '25'
-      - uses: android-actions/setup-android@v4
-        with:
-          log-accepted-android-sdk-licenses: false
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
-      - name: エミュレーターの KVM を有効化
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          enable-kvm: 'true'
       - name: GMD 実行前の環境を記録
         shell: bash
         run: |

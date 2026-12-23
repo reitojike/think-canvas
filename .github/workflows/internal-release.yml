@@ -18,7 +18,8 @@ permissions:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     environment: internal-release
     steps:
       - uses: actions/checkout@v7
@@ -50,18 +51,9 @@ jobs:
           }
           git checkout --detach "$RELEASE_COMMIT"
           echo "THINKCANVAS_RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup-android-gradle
         with:
-          distribution: temurin
-          java-version: '25'
-      - uses: android-actions/setup-android@v4
-        with:
-          log-accepted-android-sdk-licenses: false
-      - name: Android SDK 36 / 37
-        run: sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
+          sdk-packages: 'platforms;android-37.0 build-tools;36.0.0'
       - name: 署名鍵を復元
         env:
           KEYSTORE_BASE64: ${{ secrets.THINKCANVAS_INTERNAL_KEYSTORE_BASE64 }}
