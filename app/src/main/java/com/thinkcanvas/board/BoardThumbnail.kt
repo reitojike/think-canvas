@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
@@ -36,15 +38,35 @@ import com.thinkcanvas.theme.CanvasPalette
 
 @Composable
 fun BoardThumbnail(snapshot: BoardSnapshot, modifier: Modifier = Modifier, images: ImageResources? = null) {
+    val cache = remember(images) { ThumbnailCache<Bitmap>() }
     val pixelsPerDp = LocalDensity.current.density
     val revision = images?.revision?.collectAsState()?.value ?: 0L
     LaunchedEffect(snapshot.images, images) {
         snapshot.images.forEach { images?.ensure(ImageResourceKey(it.assetId, 256)) }
     }
     Canvas(modifier.background(CanvasPalette.ThumbnailBackground)) {
-        @Suppress("UNUSED_VARIABLE") val frame = revision
-        drawBoardThumbnail(drawContext.canvas.nativeCanvas, snapshot, size.width, size.height,
-            pixelsPerDp) { assetId -> images?.bitmap(ImageResourceKey(assetId, 256)) }
+        val dimensions = IntSize(size.width.toInt(), size.height.toInt())
+        if (dimensions.width <= 0 || dimensions.height <= 0) return@Canvas
+        val frame = cache.frame(snapshot, dimensions, pixelsPerDp, revision) {
+            val bitmap = Bitmap.createBitmap(dimensions.width, dimensions.height, Bitmap.Config.ARGB_8888)
+            drawBoardThumbnail(AndroidCanvas(bitmap), snapshot, size.width, size.height, pixelsPerDp) { assetId ->
+                images?.bitmap(ImageResourceKey(assetId, 256))
+            }
+            bitmap
+        }
+        drawContext.canvas.nativeCanvas.drawBitmap(frame, 0f, 0f, null)
+    }
+}
+
+internal class ThumbnailCache<T : Any> {
+    private data class Key(val snapshot: BoardSnapshot, val size: IntSize, val density: Float, val imageRevision: Long)
+
+    private var last: Pair<Key, T>? = null
+
+    fun frame(snapshot: BoardSnapshot, size: IntSize, density: Float, imageRevision: Long, render: () -> T): T {
+        val key = Key(snapshot, size, density, imageRevision)
+        last?.let { if (it.first == key) return it.second }
+        return render().also { last = key to it }
     }
 }
 
