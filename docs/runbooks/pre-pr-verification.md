@@ -38,26 +38,31 @@ runbookに変動する総数・lane別件数は固定しません。過去のcen
 
 | Lane | Execution | 起動境界 |
 | --- | --- | --- |
-| PR smoke | PrSmoke AND NOT FlakyTest | pull_request、required process gate |
-| main regression | NOT FlakyTest | main push / main指定の手動起動、required process gate |
+| required non-quarantined | NOT FlakyTest、runner の numShards=3 / shardIndex=0〜2 で3 shard に分割 | pull_request / main push / main指定の手動起動、required process gate |
 | quarantine | FlakyTest | default branch schedule/manual |
 | unfiltered full | filterなし | android-full.ymlのmanualのみ |
 
-完全修飾名は `com.thinkcanvas.test.PrSmoke` / `androidx.test.filters.FlakyTest` です。
+完全修飾名は `androidx.test.filters.FlakyTest` です。required non-quarantined は PR と main で
+同じ job 定義（`managed-device-shard` の3 shard と、集約の `managed-device`）を使います。
+各 shard は静的 manifest から求めた shard 別の期待 identity 集合と fresh XML を exact に照合し、
+集約 job が全 shard の和集合を non-quarantined の期待 identity 集合と exact に照合します。
+shard 間の重複・欠落・余剰、実行0件の shard、artifact の欠落は infra-invalid とし、green にしません。
+required check は集約 job の `Android 17 non-quarantined GMD` です。`@PrSmoke` の分類は manifest に
+残りますが、CI の required lane としては起動しません。
 quarantineの裁定、strict failure、sample判定、見直し判断は
 [IME quarantine手順](ime-quarantine.md)を参照します。targeted契約は変更しません。
 
-| Event | Basic | PR smoke | main regression | Quarantine | Unfiltered full |
-| --- | --- | --- | --- | --- | --- |
-| PR | RUN | RUN | SKIP | - | - |
-| main push | RUN | SKIP | RUN | - | - |
-| android.yml manual（main） | RUN | SKIP | RUN | - | - |
-| android-full manual | - | - | - | - | RUN |
-| quarantine schedule/manual | - | - | - | RUN | - |
-| targeted manual | 既存契約 | 既存契約 | 既存契約 | 既存契約 | 既存契約 |
+| Event | Basic | Required non-quarantined（3 shard + 集約） | Quarantine | Unfiltered full |
+| --- | --- | --- | --- | --- |
+| PR | RUN | RUN | - | - |
+| main push | RUN | RUN | - | - |
+| android.yml manual（main） | RUN | RUN | - | - |
+| android-full manual | - | - | - | RUN |
+| quarantine schedule/manual | - | - | RUN | - |
+| targeted manual | 既存契約 | 既存契約 | 既存契約 | 既存契約 |
 
 各eventのRUN/SKIPPEDをjob単位で確認します。quarantineとunfiltered fullはmain pushでは起動しません。
-main regressionまたはquarantineのgreenをunfiltered fullのgreenとは扱いません。
+required non-quarantinedまたはquarantineのgreenをunfiltered fullのgreenとは扱いません。
 manual fullの起動は `gh workflow run android-full.yml --ref <ref>` を使い、availability証明だけの
 追加canaryは実行しません。通常mainと同じ検証を手動起動する場合は
 `gh workflow run android.yml --ref main` を使います（inputsなし）。手動起動でmain以外のbranch/tagを
@@ -71,10 +76,12 @@ python3 scripts/check-android-test-suites.py validate --suite smoke
 python3 scripts/check-android-test-suites.py validate --suite non-quarantined
 python3 scripts/check-android-test-suites.py validate --suite quarantine
 python3 scripts/check-android-test-suites.py validate --suite full
+python3 scripts/check-android-test-shards.py plan
 python3 -m unittest discover -s scripts/tests
 ```
 
-receiptはrunner XMLのexact identity照合にだけ使います。独自classifier/parserやselector生成を追加しません。
+receiptとshard計画はrunner XMLのexact identity照合にだけ使います。shardの選択はrunnerのnumShards/shardIndexが行い、
+独自classifier/parserやselector生成を追加しません。
 test bodyやproductionの差分はTask Contract内に限定し、timeout延長・assertion緩和・blind retryでgreen化しません。
 PrSmoke/FlakyTestは `@Test` の前に置き、targeted preflightのdirect declarationを保持します。
 test failure / Gradle failure / XML不足をgreen化せず、各laneのartifactと現行headを照合します。
