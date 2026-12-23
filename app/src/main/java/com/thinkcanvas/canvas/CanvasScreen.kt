@@ -13,12 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -28,7 +23,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -40,9 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -51,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DontMemoize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +56,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -109,10 +98,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -122,14 +107,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.thinkcanvas.R
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
@@ -2374,32 +2356,7 @@ fun CanvasScreen(
             })
 
         if (indicatorLayouts.isNotEmpty()) {
-            Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
-                indicatorLayouts.forEach { layout ->
-                    key(layout.target.kind) {
-                        val boundsKey = "indicator:${layout.target.kind}"
-                        DisposableEffect(boundsKey) {
-                            onDispose { chromeBounds.remove(boundsKey) }
-                        }
-                        Box(Modifier.offsetPx(layout.touchBounds.left, layout.touchBounds.top)
-                            .size(48.dp).clip(CircleShape).background(Color.White).pillBorder(24f)
-                            .clickable(role = Role.Button, onClickLabel = layout.target.description) {
-                                navigateIndicator(layout.target)
-                            }
-                            .semantics {
-                                contentDescription = layout.target.description
-                                traversalIndex = layout.target.kind.ordinal.toFloat()
-                            }
-                            .onGloballyPositioned { chromeBounds[boundsKey] = it.boundsInParent() },
-                            contentAlignment = Alignment.Center) {
-                            Text("➜", color = if (layout.target.kind == IndicatorKind.SEARCH) vermilion else ink,
-                                fontSize = 22.sp, modifier = Modifier
-                                    .graphicsLayer { rotationZ = layout.angleDegrees }
-                                    .clearAndSetSemantics { })
-                        }
-                    }
-                }
-            }
+            CanvasIndicators(indicatorLayouts, chromeBounds, ::navigateIndicator)
         }
 
         if (draft == null) {
@@ -2650,36 +2607,20 @@ fun CanvasScreen(
             }
 
             if (selectedIds.isNotEmpty() && draft == null && regionNameId == null && imageDraft == null) {
-                Row(Modifier.align(Alignment.TopCenter)
-                    .padding(top = if (message == null) 62.dp else 100.dp)
-                    .background(Color.White, RoundedCornerShape(10.dp))
-                    .pillBorder(10f).padding(6.dp)
-                    .onGloballyPositioned { chromeBounds["shareSelection"] = it.boundsInParent() }) {
-                    DisposableEffect(Unit) {
-                        onDispose { chromeBounds.remove("shareSelection") }
-                    }
-                    val enabled = !saveBlocked()
-                    if (selectedIds.size > 1) {
-                        EditorOption(stringResource(R.string.menu_duplicate), false, false, enabled) {
-                            duplicate(selectedIds)
-                        }
-                    }
-                    Button(onClick = {
+                CanvasSelectionMenu(
+                    message,
+                    chromeBounds,
+                    ::saveBlocked,
+                    onDuplicate = if (selectedIds.size > 1) {
+                        { duplicate(selectedIds) }
+                    } else {
+                        null
+                    },
+                    onShare = {
                         cancelBlankTap()
                         onShareSelection(selectedIds.toSet())
-                    }, enabled = enabled,
-                        modifier = Modifier.height(48.dp).semantics {
-                            contentDescription = resources.getString(R.string.canvas_share_selection)
-                            if (!enabled) disabled()
-                        }, shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White, contentColor = if (enabled) ink else muted),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp,
-                            pressedElevation = 0.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp)) {
-                        Text(stringResource(R.string.canvas_share_selection), fontSize = 13.sp)
-                    }
-                }
+                    },
+                )
             }
 
             menuTarget?.takeIf(projection::visible)?.let { id ->
@@ -2813,17 +2754,8 @@ fun CanvasScreen(
                 onAddImage?.invoke(source, WorldPoint(x, y), canvasSize.width / viewport.scale,
                     canvasSize.height / viewport.scale)
             }
-            AlertDialog(onDismissRequest = { if (!saveBlocked()) imagePickerOpen = false },
-                title = { Text(stringResource(R.string.canvas_image_add_title)) },
-                text = { Text(stringResource(R.string.canvas_image_add_message)) },
-                confirmButton = { Column {
-                    TextButton(onClick = { choose(com.thinkcanvas.image.ImagePickerSource.PHOTO) },
-                        enabled = !saveBlocked()) { Text(stringResource(R.string.canvas_image_add_photos)) }
-                    TextButton(onClick = { choose(com.thinkcanvas.image.ImagePickerSource.FILE) },
-                        enabled = !saveBlocked()) { Text(stringResource(R.string.canvas_image_add_files)) }
-                } },
-                dismissButton = { TextButton(onClick = { if (!saveBlocked()) imagePickerOpen = false }) {
-                    Text(stringResource(R.string.canvas_image_add_cancel)) } })
+            CanvasImagePickerDialog(::saveBlocked, ::choose,
+                onDismiss = { if (!saveBlocked()) imagePickerOpen = false })
         }
         imageDraft?.let { editing ->
             val sameEditor = { editorSession.imageDescriptionDraft.value?.sessionId == editing.sessionId &&
@@ -2859,26 +2791,15 @@ fun CanvasScreen(
             ?: imageDraft?.let { "image:${it.sessionId}" }
         if (discardTarget != null && discardTarget == currentEditorTarget) {
             val target = discardTarget
-            AlertDialog(
-                onDismissRequest = { dismissDiscardConfirmation() },
-                title = { Text(stringResource(R.string.discard_edit_title)) },
-                confirmButton = {
-                    TextButton(enabled = !exitBlocked(), onClick = {
-                        if (!exitBlocked()) {
-                            when (target) {
-                                editorSession.draft.value?.let { "text:${it.sessionId}" } -> cancelDraft()
-                                editorSession.regionNameDraft.value?.let { "region:${it.sessionId}" } -> closeRegionName()
-                                editorSession.imageDescriptionDraft.value?.let { "image:${it.sessionId}" } -> closeImageDescription()
-                            }
-                        }
-                    }) { Text(stringResource(R.string.discard_edit)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { dismissDiscardConfirmation() }) {
-                        Text(stringResource(R.string.continue_edit))
+            CanvasDiscardDialog(::exitBlocked, ::dismissDiscardConfirmation, onDiscard = {
+                if (!exitBlocked()) {
+                    when (target) {
+                        editorSession.draft.value?.let { "text:${it.sessionId}" } -> cancelDraft()
+                        editorSession.regionNameDraft.value?.let { "region:${it.sessionId}" } -> closeRegionName()
+                        editorSession.imageDescriptionDraft.value?.let { "image:${it.sessionId}" } -> closeImageDescription()
                     }
-                },
-            )
+                }
+            })
         }
         if (currentSaveState is BoardSaveState.Running || saveFailed) {
             val saveFailedLabel = stringResource(R.string.save_failed)
@@ -2903,100 +2824,6 @@ fun CanvasScreen(
     }
 }
 
-// Launcher, viewport-history slot and zoom stay in one measured stack so opening the
-// palette or a change in history availability never moves the launcher (Issue #107).
-@Composable
-private fun BoxScope.CanvasEndChrome(
-    paletteTop: Dp,
-    tools: (@Composable ColumnScope.() -> Unit)?,
-    history: (@Composable () -> Unit)?,
-    zoom: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier.align(Alignment.BottomEnd).padding(top = paletteTop, end = 16.dp, bottom = 22.dp),
-        horizontalAlignment = Alignment.End,
-    ) {
-        tools?.invoke(this)
-        Spacer(Modifier.height(8.dp))
-        // The slot keeps its space while history is unavailable, without a hidden hit target.
-        Box(Modifier.height(48.dp), contentAlignment = Alignment.CenterEnd) { history?.invoke() }
-        Spacer(Modifier.height(4.dp))
-        zoom()
-    }
-}
-
-@Composable
-private fun CanvasViewHistoryControl(
-    canBack: Boolean,
-    canForward: Boolean,
-    onBack: () -> Unit,
-    onForward: () -> Unit,
-    onBounds: (LayoutCoordinates) -> Unit,
-) {
-    val backLabel = stringResource(R.string.canvas_view_back)
-    val forwardLabel = stringResource(R.string.canvas_view_forward)
-    Row(
-        modifier = Modifier.background(Color.White, RoundedCornerShape(24.dp)).pillBorder(24f)
-            .onGloballyPositioned { onBounds(it) },
-    ) {
-        IconButton(onClick = onBack, enabled = canBack,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = backLabel }) {
-            Text("←", color = if (canBack) ink else muted, fontSize = 23.sp)
-        }
-        IconButton(onClick = onForward, enabled = canForward,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = forwardLabel }) {
-            Text("→", color = if (canForward) ink else muted, fontSize = 23.sp)
-        }
-    }
-}
-
-@Composable
-private fun CanvasZoomControl(
-    zoomText: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    onBounds: (LayoutCoordinates) -> Unit,
-) {
-    val zoomDescription = stringResource(R.string.canvas_zoom_description, zoomText)
-    Box(
-        // Bounds, hit target and semantics cover the whole 48dp control; padding only insets the text.
-        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .onGloballyPositioned { onBounds(it) }
-            .background(Color.White, RoundedCornerShape(16.dp)).pillBorder(16f)
-            .clickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = zoomDescription }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(zoomText, color = muted, fontSize = 11.sp) }
-}
-
-@Composable
-private fun EditorOption(label: String, active: Boolean, accent: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val selectedLabel = stringResource(R.string.selection_state_selected)
-    val unselectedLabel = stringResource(R.string.unselected)
-    Box(
-        modifier = Modifier.size(width = if (label.length > 2) 64.dp else 48.dp, height = 48.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (active) if (accent) vermilion else ink else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick)
-            .semantics {
-                contentDescription = label
-                stateDescription = if (active) selectedLabel else unselectedLabel
-                if (!enabled) disabled()
-            },
-        contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (!enabled) muted.copy(alpha = 0.6f) else if (active) Color.White else if (accent) vermilion else ink, fontSize = 13.sp) }
-}
-
-private fun Modifier.pillBorder(radius: Float): Modifier = this.then(
-    Modifier.drawBehind {
-        drawRoundRect(
-            color = outline, cornerRadius = CornerRadius(radius.dp.toPx()),
-            style = Stroke(width = 1.dp.toPx()),
-        )
-    },
-)
-
 private fun Modifier.selectionFrame(solid: Boolean = false): Modifier = this.then(
     Modifier.background(vermilion.copy(alpha = 0.06f), RoundedCornerShape(3.dp))
         .drawBehind {
@@ -3011,6 +2838,6 @@ private fun Modifier.selectionFrame(solid: Boolean = false): Modifier = this.the
         }.padding(6.dp),
 )
 
-private fun Modifier.offsetPx(x: Float, y: Float): Modifier = this.then(
+internal fun Modifier.offsetPx(x: Float, y: Float): Modifier = this.then(
     Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) },
 )
