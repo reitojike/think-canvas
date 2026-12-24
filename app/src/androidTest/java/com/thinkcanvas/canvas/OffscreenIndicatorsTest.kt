@@ -137,6 +137,10 @@ class OffscreenIndicatorsTest {
                 event(MotionEvent.ACTION_MOVE, listOf(start + delta), time, onInject)
                 // 精密panの停止位置を確認する。高速releaseの慣性はFlingGestureTestで扱う。
                 Thread.sleep(180L)
+                // DOWN→MOVE の間隔が短いと、platform の入力 resampling が MOVE を先の位置へ外挿して
+                // 配送することがある（実測: 注入 174,1224 → 配送 210,1234）。release の前に同じ位置で
+                // 静止した MOVE を送り、最後に配送される位置を注入した停止位置にそろえる。
+                event(MotionEvent.ACTION_MOVE, listOf(start + delta), time, onInject)
                 event(MotionEvent.ACTION_UP, listOf(start + delta), time, onInject)
             } catch (failure: Throwable) {
                 try { event(MotionEvent.ACTION_CANCEL, listOf(start + delta), time, onInject) }
