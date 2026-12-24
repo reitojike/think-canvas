@@ -137,6 +137,14 @@ class OffscreenIndicatorsTest {
                 event(MotionEvent.ACTION_MOVE, listOf(start + delta), time, onInject)
                 // 精密panの停止位置を確認する。高速releaseの慣性はFlingGestureTestで扱う。
                 Thread.sleep(180L)
+                // DOWN→MOVE の間隔が短いと、platform の入力 resampling が MOVE を先の位置へ外挿して
+                // 配送することがある（実測: 注入 174,1224 → 配送 210,1234）。release の前に同じ位置で
+                // 静止した MOVE を送り、最後に配送される位置を注入した停止位置にそろえる。
+                // pan は rememberUpdatedState の latestViewport を起点に delta を足すため、test の mainClock で
+                // 再構成が進む前に次の MOVE を送ると、古い camera へ pan(0,0) を書き戻して先の移動が消える。
+                // FlingGestureTest が MOVE ごとに frame を進めるのと同じく、先に再構成を反映させる。
+                composeRule.waitForIdle()
+                event(MotionEvent.ACTION_MOVE, listOf(start + delta), time, onInject)
                 event(MotionEvent.ACTION_UP, listOf(start + delta), time, onInject)
             } catch (failure: Throwable) {
                 try { event(MotionEvent.ACTION_CANCEL, listOf(start + delta), time, onInject) }
@@ -316,8 +324,8 @@ class OffscreenIndicatorsTest {
         unchanged()
     }
 
-    @Test fun singleSelectionFamiliesNavigateWithoutHistoryOrSaving() {
-        val cases = listOf(note.text, "四角: Selection shape", "囲み: Cluster", "ペンの線", "矢印")
+    @Test fun singleTextAndRegionSelectionsNavigateWithoutHistoryOrSaving() {
+        val cases = listOf(note.text, "囲み: Cluster") // 実測値が移動先に入る2族。他の族は JVM 側で網羅する。
         for (label in cases) withBoard(defaults.copy(shapes = listOf(rectangle, region))) {
             if (label == note.text) action(label, "選択に追加") else click(label)
             outsideToLeft()

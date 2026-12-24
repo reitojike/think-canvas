@@ -4,7 +4,7 @@
     "issue": 112,
     "baseline_main": "71849bd94005ce986bcf3a884064e97b0df7b19b",
     "census_total": 280,
-    "note": "Issue #118のdated snapshotにIssue #112の独立回帰を追加。scope rebase後のPR代表4・main詳細5、palette長押しhandoffのPR回帰3、palette展開中の画像resize subslop正常UPのPR回帰1 identityを追加。actual discoveryはAndroidJUnitRunnerに委ね、receiptはselector生成に使わない。quarantine/filterは不変。Issue #141のsimulated diagnostic plumbing検証をPR/mainへ1 identity追加。 Issue #148のlauncher geometry記録・strict failure保持・selected-node freshnessの模擬契約検証を同じConditional familyのPR/mainへ3 identity追加。原因再現ではない。 Issue #110でpending ack/Running/Failed時の囲み名外側確定境界テストを追加し、full_only identityを同期。 Issue #185の混在選択tap回帰5 identityを追加（PR代表3、main詳細2）。 Issue #191のガイド保存owner境界をPR代表2・main詳細1 identityとして追加。過去failure再現・filter変更ではない。"
+    "note": "Issue #118のdated snapshotにIssue #112の独立回帰を追加。scope rebase後のPR代表4・main詳細5、palette長押しhandoffのPR回帰3、palette展開中の画像resize subslop正常UPのPR回帰1 identityを追加。actual discoveryはAndroidJUnitRunnerに委ね、receiptはselector生成に使わない。quarantine/filterは不変。Issue #141のsimulated diagnostic plumbing検証をPR/mainへ1 identity追加。 Issue #148のlauncher geometry記録・strict failure保持・selected-node freshnessの模擬契約検証を同じConditional familyのPR/mainへ3 identity追加。原因再現ではない。 Issue #110でpending ack/Running/Failed時の囲み名外側確定境界テストを追加し、full_only identityを同期。 Issue #185の混在選択tap回帰5 identityを追加（PR代表3、main詳細2）。 Issue #191のガイド保存owner境界をPR代表2・main詳細1 identityとして追加。過去failure再現・filter変更ではない。 Issue #240でjvm_candidate 9件を判定した。OffscreenIndicatorsTestの単一選択5族の網羅をJVMへ移し、Android側は実測値が移動先に入る文字・囲みの2族だけを確かめる1 identityへ置き換えてfull_onlyにした。残る8件（EdgeAutoPan 3、NeutralInteraction 3、ViewportHistoryInteraction 2）はJVMで表せる部分が既存のJVMテストにあり、残りがCompose frame・native入力・Back経路・実測geometryとRoomの結合のためfull_onlyへ戻した。"
   },
   "suites": {
     "smoke": [
@@ -146,10 +146,13 @@
       "com.thinkcanvas.canvas.ConditionalChromeLifecycleTest#paletteStylusNormalReleasePersistsStroke",
       "com.thinkcanvas.canvas.ConditionalChromeLifecycleTest#regionNameOutsideTapRejectsRunningAndFailedSave",
       "com.thinkcanvas.canvas.ConditionalChromeLifecycleTest#staleRegionNameInputAfterOutsideCommitDoesNotReopenEditor",
+      "com.thinkcanvas.canvas.EdgeAutoPanTest#boundedProfilesCarryBeyondViewportAndStopBeforeDrop",
+      "com.thinkcanvas.canvas.EdgeAutoPanTest#boundedProfilesKeepMultiSelectionTogetherOnDrop",
       "com.thinkcanvas.canvas.EdgeAutoPanTest#editorAndDiscardDialogDoNotAdmitTheMoveTicker",
       "com.thinkcanvas.canvas.EdgeAutoPanTest#longPressMoveAdmitsTextShapeAndInkOnlyAfterSlop",
       "com.thinkcanvas.canvas.EdgeAutoPanTest#multiSelectionTranslatesTextShapeAndFreeArrowTogether",
       "com.thinkcanvas.canvas.EdgeAutoPanTest#panToolsAndGapDoNotStartTheMoveTicker",
+      "com.thinkcanvas.canvas.EdgeAutoPanTest#pinchLimitsKeepTheMoveAnchorAndReleasePositionConsistent",
       "com.thinkcanvas.canvas.EdgeAutoPanTest#regionMoveKeepsInitialNestedContentsInkAndAttachedArrowRules",
       "com.thinkcanvas.canvas.EdgeAutoPanTest#resizeAndArrowHandlesDoNotStartTheMoveTicker",
       "com.thinkcanvas.canvas.EdgeAutoPanTest#saveBlockCancelsMoveAndRejectsOldUpEvenBeforeRecomposition",
@@ -179,8 +182,11 @@
       "com.thinkcanvas.canvas.NeutralInteractionTest#backDuringOutsideDownKeepsChangedDraftInConfirmationWithoutCommitting",
       "com.thinkcanvas.canvas.NeutralInteractionTest#backDuringSpatialPreviewCancelsLaterUpAndAllowsNextBlankTap",
       "com.thinkcanvas.canvas.NeutralInteractionTest#backDuringWetInkPreviewCancelsGestureAndLaterUpCannotCommit",
+      "com.thinkcanvas.canvas.NeutralInteractionTest#blankNewAndUnchangedExistingEditorsCloseWithoutSavingOrNavigating",
+      "com.thinkcanvas.canvas.NeutralInteractionTest#changedNewWhitespaceRequiresConfirmationAndDiscardDoesNotCreateHistory",
       "com.thinkcanvas.canvas.NeutralInteractionTest#changedRegionNameContinuesAndBackDiscardsOnlyName",
       "com.thinkcanvas.canvas.NeutralInteractionTest#contextMenuSearchAndSelectionEachConsumeOneBack",
+      "com.thinkcanvas.canvas.NeutralInteractionTest#existingDraftRevertedToOriginalClosesWithoutConfirmation",
       "com.thinkcanvas.canvas.NeutralInteractionTest#existingTextKindAndColorChangesDiscardWithoutChangingElementOrHistory",
       "com.thinkcanvas.canvas.NeutralInteractionTest#expandedToolsAndArmedInkExitInSeparateBackStages",
       "com.thinkcanvas.canvas.NeutralInteractionTest#failedSaveBackDoesNotCloseOrAutomaticallyRetry",
@@ -200,6 +206,7 @@
       "com.thinkcanvas.canvas.OffscreenIndicatorsTest#queryAndResultChangesReplaceTargetAndCloseRemovesHit",
       "com.thinkcanvas.canvas.OffscreenIndicatorsTest#recreationDoesNotRestoreStaleTargetsOrHitRegions",
       "com.thinkcanvas.canvas.OffscreenIndicatorsTest#saveBlockRejectsStaleNavigationBeforeRecomposition",
+      "com.thinkcanvas.canvas.OffscreenIndicatorsTest#singleTextAndRegionSelectionsNavigateWithoutHistoryOrSaving",
       "com.thinkcanvas.canvas.SemanticNavigationTest#openingFitIncludesHiddenBodiesAlongsideShapes",
       "com.thinkcanvas.canvas.SemanticNavigationTest#openingFitKeepsFarBodyOnlyExtentAfterBodyBecomesHidden",
       "com.thinkcanvas.canvas.SemanticNavigationTest#openingFitViewportSettlesAfterSemanticTierChanges",
@@ -229,10 +236,12 @@
       "com.thinkcanvas.canvas.TextEditorDismissalTest#whitespaceOutsideUsesExistingDoneValidationForNewAndExistingDrafts",
       "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#activeSearchUndoPreservesResultPositionAndOneChangedTargetNavigation",
       "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#blankDoubleTapAndRegionFitHaveOneEntry",
+      "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#everyFamilyDeletionAndMultipleUndoTargetsUseOneDisplayNavigation",
       "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#moveAutoPanCancelAddsNoEntryAndNextPanHasOneEntry",
       "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#recreationAndNativeCancelPreserveSessionAndNextGesture",
       "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#searchHistoryKeepsCurrentResultValidWhenMatchesShrinkAndGrow",
       "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#staleViewActionRejectsSaveEditorToolAndNextGestureUsesCurrentState",
+      "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#unchangedOffscreenAttachedArrowDoesNotMoveVisibleColorUndo",
       "com.thinkcanvas.image.ImageAssetStoreTest#byteLimitAndInvalidIdentityFailWithoutRetainingAnAsset",
       "com.thinkcanvas.image.ImageAssetStoreTest#differentSessionOwnersAndAcceptedCheckpointDoNotOverwriteProtection",
       "com.thinkcanvas.image.ImageAssetStoreTest#failedOrCancelledCopiesLeaveNoPartialOrFinalAsset",
@@ -283,17 +292,7 @@
       "com.thinkcanvas.share.ShareImportInteractionTest#searchAndToolRemainUsableWhileReceptionIsDeferred",
       "com.thinkcanvas.share.ShareImportInteractionTest#unsupportedColdShareDoesNotCreateAnInitialBoard"
     ],
-    "jvm_candidate": [
-      "com.thinkcanvas.canvas.EdgeAutoPanTest#boundedProfilesCarryBeyondViewportAndStopBeforeDrop",
-      "com.thinkcanvas.canvas.EdgeAutoPanTest#boundedProfilesKeepMultiSelectionTogetherOnDrop",
-      "com.thinkcanvas.canvas.EdgeAutoPanTest#pinchLimitsKeepTheMoveAnchorAndReleasePositionConsistent",
-      "com.thinkcanvas.canvas.NeutralInteractionTest#blankNewAndUnchangedExistingEditorsCloseWithoutSavingOrNavigating",
-      "com.thinkcanvas.canvas.NeutralInteractionTest#changedNewWhitespaceRequiresConfirmationAndDiscardDoesNotCreateHistory",
-      "com.thinkcanvas.canvas.NeutralInteractionTest#existingDraftRevertedToOriginalClosesWithoutConfirmation",
-      "com.thinkcanvas.canvas.OffscreenIndicatorsTest#singleSelectionFamiliesNavigateWithoutHistoryOrSaving",
-      "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#everyFamilyDeletionAndMultipleUndoTargetsUseOneDisplayNavigation",
-      "com.thinkcanvas.canvas.ViewportHistoryInteractionTest#unchangedOffscreenAttachedArrowDoesNotMoveVisibleColorUndo"
-    ],
+    "jvm_candidate": [],
     "review_required": []
   },
   "quarantine": {

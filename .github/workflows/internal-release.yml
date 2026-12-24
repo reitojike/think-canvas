@@ -14,11 +14,13 @@ on:
 
 permissions:
   contents: write
+  checks: read
 
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     environment: internal-release
     steps:
       - uses: actions/checkout@v7
@@ -48,20 +50,61 @@ jobs:
             echo '指定した commit は main の履歴にありません' >&2
             exit 1
           }
+      # 過去の commit を配布するため、この確認は配布対象 commit のツリーのファイルに依存させない。
+      - name: 配布する commit の Android checks を確認
+        env:
+          RELEASE_COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # android.yml の基本ジョブと main regression（shard を集約するジョブ）の表示名。
+          required_checks=(
+            'lint・test・build・公開境界'
+            'Android 17 non-quarantined GMD'
+          )
+          check_runs="$RUNNER_TEMP/release-commit-check-runs.json"
+          gh api --paginate --slurp \
+            -H 'Accept: application/vnd.github+json' \
+            "repos/$GITHUB_REPOSITORY/commits/$RELEASE_COMMIT/check-runs?filter=all&per_page=100" \
+            > "$check_runs"
+          blocked=0
+          for name in "${required_checks[@]}"; do
+            # 同じ名前の check-run が複数あるとき（再実行など）は最も新しいものを判定に使う。
+            result="$(jq -r --arg name "$name" '
+              [.[].check_runs[] | select(.name == $name and .app.slug == "github-actions")]
+              | if length == 0 then "missing"
+                else max_by(.id) | "\(.status) \(.conclusion // "none") \(.html_url)"
+                end' "$check_runs")"
+            case "$result" in
+              'completed success '*)
+                echo "成功: $name (${result#completed success })"
+                ;;
+              missing)
+                echo "未実行: $name の check-run がこの commit にありません" >&2
+                blocked=1
+                ;;
+              *)
+                echo "未成功: $name (status conclusion url: $result)" >&2
+                blocked=1
+                ;;
+            esac
+          done
+          if [ "$blocked" -ne 0 ]; then
+            echo "commit $RELEASE_COMMIT は Android checks の基本ジョブと main regression が成功していないため、配布を止めます" >&2
+            exit 1
+          fi
+      # 共通 Action は起動した workflow の版のツリーから解決する。配布対象の過去 commit に
+      # この Action が無くても準備できるよう、配布対象への切り替えより前に実行する。
+      - uses: ./.github/actions/setup-android-gradle
+        with:
+          sdk-packages: 'platforms;android-37.0 build-tools;36.0.0'
+      - name: 配布対象 commit に切り替える
+        env:
+          RELEASE_COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
           git checkout --detach "$RELEASE_COMMIT"
           echo "THINKCANVAS_RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
-      - uses: android-actions/setup-android@v4
-        with:
-          log-accepted-android-sdk-licenses: false
-      - name: Android SDK 36 / 37
-        run: sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
       - name: 署名鍵を復元
         env:
           KEYSTORE_BASE64: ${{ secrets.THINKCANVAS_INTERNAL_KEYSTORE_BASE64 }}

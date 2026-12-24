@@ -20,6 +20,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.core.util.Consumer
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ActivityScenario
@@ -38,6 +40,7 @@ import com.thinkcanvas.data.CanvasDatabase
 import com.thinkcanvas.data.CanvasStore
 import com.thinkcanvas.data.ShareImportReceiptRow
 import com.thinkcanvas.data.TextElementRow
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import com.thinkcanvas.test.PrSmoke
@@ -74,6 +77,29 @@ class ShareImportInteractionTest {
         fun send(intent: Intent) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        /**
+         * 起動済みの Activity への送信が onNewIntent で処理され、RESUMED へ戻るまで待つ。
+         * 取り込めない送信は状態を変えないため、状態の待ちだけでは配信を待てない。PAUSED の間は
+         * Compose の root が登録から外れ、semantics を読めない。
+         */
+        fun sendWarm(intent: Intent) {
+            val delivered = AtomicBoolean(false)
+            val listener = Consumer<Intent> { delivered.set(true) }
+            lateinit var activity: MainActivity
+            scenario.onActivity { activity = it; it.addOnNewIntentListener(listener) }
+            try {
+                send(intent)
+                composeRule.waitUntil(10_000) {
+                    var resumed = false
+                    scenario.onActivity { resumed = it.lifecycle.currentState == Lifecycle.State.RESUMED }
+                    delivered.get() && resumed
+                }
+            } finally {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    activity.removeOnNewIntentListener(listener)
+                }
             }
         }
         fun awaitPreview(name: String = "一つ目") {
@@ -548,7 +574,7 @@ class ShareImportInteractionTest {
             shareIntent(" \n\t"),
             shareIntent("multiple").setAction(Intent.ACTION_SEND_MULTIPLE),
         )
-        invalid.forEach { send(it); awaitEmpty() }
+        invalid.forEach { sendWarm(it); awaitEmpty() }
         assertEquals(listOf(note), rows().map { it.toModel() })
         assertFalse(board.canUndo); assertFalse(board.canRedo)
         assertTrue(composeRule.onAllNodesWithText("取り込む").fetchSemanticsNodes().isEmpty())
