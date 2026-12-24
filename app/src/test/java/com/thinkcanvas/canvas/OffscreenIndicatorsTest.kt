@@ -1,6 +1,8 @@
 package com.thinkcanvas.canvas
 
 import androidx.compose.ui.geometry.Rect
+import com.thinkcanvas.board.RegionLabelSize
+import com.thinkcanvas.board.fittedViewport
 import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -242,6 +244,80 @@ class OffscreenIndicatorsTest {
 
         assertEquals(1, layouts.size)
         assertEquals(IndicatorKind.SEARCH, layouts.single().target.kind)
+    }
+
+    /**
+     * Android の同名テストから移した族ごとの網羅。CanvasScreen の navigateIndicator と同じく、
+     * 単一の文字は focusMatch、それ以外は選択対象だけの描画範囲で fittedViewport を使う。
+     * 文字の範囲と囲み名の大きさは明示した fixture 値であり、Android の実測値の証明には使わない。
+     */
+    @Test fun singleSelectionFamiliesNavigateWithoutHistoryOrSaving() {
+        val note = TextElement(id = "indicator-note", text = "Find alpha", x = 500f, y = 1200f)
+        val other = TextElement(id = "indicator-other", text = "Find beta", kind = TextKind.TITLE,
+            x = 900f, y = 1400f)
+        val reference = TextElement(id = "indicator-reference", text = "Reference", kind = TextKind.TITLE,
+            x = 1300f, y = 1800f)
+        val rectangle = ShapeElement(id = "indicator-shape", kind = ShapeKind.RECTANGLE,
+            x = 720f, y = 1450f, width = 300f, height = 140f, name = "Selection shape")
+        val region = ShapeElement(id = "indicator-region", kind = ShapeKind.REGION,
+            x = 400f, y = 1000f, width = 650f, height = 600f, name = "Cluster")
+        val stroke = InkElement(id = "indicator-ink", kind = InkKind.PEN, strokes = listOf(
+            InkStroke(id = "indicator-stroke", startedAt = 1L, endedAt = 101L, inputType = InkInputType.TOUCH,
+                points = listOf(InkPoint(600f, 1400f, 0L), InkPoint(780f, 1400f, 100L)))))
+        val arrow = ArrowElement(id = "indicator-arrow", from = ArrowEnd.Free(750f, 1300f),
+            to = ArrowEnd.Free(1000f, 1550f))
+        val initial = BoardSnapshot(texts = listOf(note, other, reference),
+            shapes = listOf(rectangle, region), arrows = listOf(arrow), ink = listOf(stroke))
+        val textBounds = mapOf(
+            note.id to WorldBounds(note.x, note.y, note.x + 150f, note.y + 40f),
+            other.id to WorldBounds(other.x, other.y, other.x + 180f, other.y + 56f),
+            reference.id to WorldBounds(reference.x, reference.y, reference.x + 200f, reference.y + 56f),
+        )
+        val regionLabels = mapOf(region.id to RegionLabelSize(96f, 24f))
+        val families = listOf(note.id, rectangle.id, region.id, stroke.id, arrow.id)
+
+        for ((size, density) in listOf(IntSize(1000, 800) to 1f, IntSize(1080, 2201) to 2.625f)) {
+            val width = size.width.toFloat()
+            val height = size.height.toFloat()
+            val gap = 8f * density
+            val safeBounds = Rect(gap, gap, width - gap, height - gap)
+            fun geometry(scale: Float) = initial.resolveRenderedGeometry(textBounds, scale, density)
+            fun selectionTarget(id: String, scale: Float) = IndicatorTarget(IndicatorKind.SELECTION,
+                setOf(id), checkNotNull(geometry(scale).union(setOf(id))), id)
+            fun layouts(id: String, viewport: Viewport) = offscreenIndicatorLayouts(
+                listOf(selectionTarget(id, viewport.scale)), viewport, size, density, safeBounds)
+
+            val start = initial.fittedViewport(width, height, regionLabels, renderedGeometry = geometry(1f))
+            for (id in families) {
+                val case = "$id at ${size.width}x${size.height}/$density"
+                assertTrue("$case starts visible", layouts(id, start).isEmpty())
+                // Android 側の outsideToLeft() と同じ、canvas 幅の 0.62 倍を4回分の左 pan。
+                val outside = start.pan(-width * .62f * 4, 0f)
+                val shown = layouts(id, outside)
+                assertEquals("$case shows one indicator", 1, shown.size)
+                assertEquals(IndicatorKind.SELECTION, shown.single().target.kind)
+                assertEquals(setOf(id), shown.single().target.ids)
+
+                val bounds = checkNotNull(geometry(outside.scale).union(setOf(id)))
+                val text = initial.texts.singleOrNull { it.id == id }
+                val navigated = if (text != null) {
+                    outside.focusMatch(CanvasMatch(text.id, bounds, false), width, height)
+                } else {
+                    val selected = ResolvedRenderedGeometry(
+                        geometry(outside.scale).boundsById.filterKeys { it == id })
+                    initial.fittedViewport(width, height, regionLabels.filterKeys { it == id },
+                        renderedGeometry = selected)
+                }
+                assertTrue("$case indicator clears after navigation", layouts(id, navigated).isEmpty())
+                val after = checkNotNull(geometry(navigated.scale).bounds(id))
+                val (left, top) = navigated.worldToScreen(after.left, after.top)
+                val (right, bottom) = navigated.worldToScreen(after.right, after.bottom)
+                assertTrue("$case target is inside the canvas",
+                    left >= 0f && top >= 0f && right <= width && bottom <= height)
+            }
+        }
+        // 内容・履歴・保存が変わらないことは、実際の操作経路を通す Android 側の
+        // singleTextAndRegionSelectionsNavigateWithoutHistoryOrSaving と複数選択のテストで確かめる。
     }
 
     private data class DirectionCase(val bounds: Rect, val edge: OffsetForEdge, val angle: Float)

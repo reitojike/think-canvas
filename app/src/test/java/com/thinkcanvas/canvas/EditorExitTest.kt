@@ -25,6 +25,26 @@ class EditorExitTest {
         assertFalse(edit.hasUncommittedChanges(original.copy(x = 99f, y = -5f)))
     }
 
+    /**
+     * Android の NeutralInteractionTest の3件（空の新規・未変更の既存、空白だけの新規、元に戻した既存）が
+     * Back で使う確認要否の判定を、同じ入力で固定する。Back の経路・確認画面・Room は Android 側に残す。
+     */
+    @Test fun neutralInteractionInputsDecideConfirmationLikeTheirAndroidScenarios() {
+        val note = TextElement(id = "neutral-note", text = "Original note", x = 500f, y = 1200f)
+        val blankNew = Draft(null, 120f, 340f)
+        val unchangedExisting = Draft(note.id, note.x, note.y, note.text, note.kind, note.color)
+        assertFalse(blankNew.hasUncommittedChanges(null))
+        assertFalse(unchangedExisting.hasUncommittedChanges(note))
+
+        assertTrue(blankNew.copy(text = "   \n").hasUncommittedChanges(null))
+
+        val temporary = unchangedExisting.copy(text = "Temporary")
+        assertTrue(temporary.hasUncommittedChanges(note))
+        val reverted = temporary.copy(text = note.text)
+        assertFalse(reverted.hasUncommittedChanges(note))
+        assertEquals(unchangedExisting.sessionId, reverted.sessionId)
+    }
+
     @Test fun regionNameCanBeClearedAndRevertedWithoutChangingEditorIdentity() {
         val region = RegionNameDraft("region", "Cluster")
         assertFalse(region.hasUncommittedChanges)

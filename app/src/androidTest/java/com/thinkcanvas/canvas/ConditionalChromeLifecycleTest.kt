@@ -750,6 +750,8 @@ class ConditionalChromeLifecycleTest {
                 rootCoordinates.localToWindow(canvas.bottomRight) + windowToScreen,
             )
         }
+        // IME 表示前に読んだ canvas node が UiAutomation cache に残り得るため、fresh root と比べる。
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         val appRoot = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow)
         assertEquals("editor geometry belongs to the active app window",
             instrumentation.targetContext.packageName, appRoot.packageName?.toString())
@@ -974,6 +976,8 @@ class ConditionalChromeLifecycleTest {
         assertTrue("lasso node is the palette action",
             SemanticsActions.CustomActions in paletteOnlyNode.config &&
                 paletteOnlyNode.config[SemanticsActions.CustomActions].any { it.label == "表示範囲をまとめて選択" })
+        // IME を閉じる前に読んだ canvas node が UiAutomation cache に残り得るため、fresh root と比べる。
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         val nextAppRoot = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow)
         assertEquals("next tap uses the active app window", instrumentation.targetContext.packageName,
             nextAppRoot.packageName?.toString())
@@ -1981,6 +1985,9 @@ class ConditionalChromeLifecycleTest {
         ) {
             composeRule.waitForIdle()
             instrumentation.waitForIdleSync()
+            // IME inset の変化は bounds だけを動かすため、cache に変化前の node と変化後の node が
+            // 混在し得る。geometry を検証する読み取りは毎回 fresh root から行う。
+            if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
             matchedNode = findActionable(instrumentation.uiAutomation.rootInActiveWindow, label)
             matchedNode != null
         }
