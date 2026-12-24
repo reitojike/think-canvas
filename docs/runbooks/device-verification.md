@@ -104,10 +104,15 @@ Base64 文字列は PR、Issue、ログ、リポジトリに載せません。
 
 ## pre-release を作る
 
-1. `main` の CI と対象機能のレビューを確認します。
+1. 配布する main commit で、Android checks の基本ジョブ（`lint・test・build・公開境界`）と
+   main regression（`Android 17 non-quarantined GMD`）がどちらも成功していることを確認します。
+   これが配布の前提です。あわせて対象機能のレビューを確認します。
 2. GitHub Actions の **Internal APK release** を `main` で手動実行し、未使用の
    `vX.Y.Z-alpha.N` または `vX.Y.Z-dev.N` と、配布する main commit の 40 桁 SHA を入力します。
-   workflow はその commit が main の履歴に含まれることを確認します。
+   workflow はその commit が main の履歴に含まれることを確認し、続けてその commit の check-runs で
+   上の 2 つのジョブが成功していることを確かめます。どちらかが失敗・実行中・未実行（check-run が
+   ない）なら、理由を出力して署名・ビルドより前に配布を止めます。同じジョブを再実行した場合は
+   最新の結果で判定します。止まった場合は CI を直すか、成功している別の commit を指定します。
 3. workflow が lint・単体テストを通し、APK の署名、applicationId、versionCode を検証してから
    pre-release に `think-canvas.apk` を添付します。`versionCode` にはこの workflow の
    `run_number` を使うため、新規実行ごとに増えます。失敗した実行の再実行では同じ値です。
