@@ -18,7 +18,8 @@ permissions:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     environment: internal-release
     steps:
       - uses: actions/checkout@v7
@@ -48,20 +49,18 @@ jobs:
             echo '指定した commit は main の履歴にありません' >&2
             exit 1
           }
+      # 共通 Action は起動した workflow の版のツリーから解決する。配布対象の過去 commit に
+      # この Action が無くても準備できるよう、配布対象への切り替えより前に実行する。
+      - uses: ./.github/actions/setup-android-gradle
+        with:
+          sdk-packages: 'platforms;android-37.0 build-tools;36.0.0'
+      - name: 配布対象 commit に切り替える
+        env:
+          RELEASE_COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
           git checkout --detach "$RELEASE_COMMIT"
           echo "THINKCANVAS_RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
-      - uses: android-actions/setup-android@v4
-        with:
-          log-accepted-android-sdk-licenses: false
-      - name: Android SDK 36 / 37
-        run: sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
       - name: 署名鍵を復元
         env:
           KEYSTORE_BASE64: ${{ secrets.THINKCANVAS_INTERNAL_KEYSTORE_BASE64 }}
