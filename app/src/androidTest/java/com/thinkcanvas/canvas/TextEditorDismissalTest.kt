@@ -187,16 +187,43 @@ class TextEditorDismissalTest {
             }
             assertEquals(text, latest().text)
             if (latest().kind != TextKind.TITLE) {
+                awaitSettledEditorOption("見出し")
                 composeRule.onNodeWithText("見出し").performClick()
+                composeRule.waitUntil(5_000) { latest().kind == TextKind.TITLE }
             }
             assertEquals(TextKind.TITLE, latest().kind)
             if (latest().color != TextColor.VERMILION) {
+                awaitSettledEditorOption("朱")
                 composeRule.onNodeWithText("朱").performClick()
+                composeRule.waitUntil(5_000) { latest().color == TextColor.VERMILION }
             }
             val prepared = latest()
             assertEquals(text, prepared.text)
             assertEquals(TextKind.TITLE, prepared.kind)
             assertEquals(TextColor.VERMILION, prepared.color)
+        }
+        private val ime = ImeTestReadiness(scenario) { timeout, condition ->
+            composeRule.waitUntil(timeout, condition)
+        }
+
+        /**
+         * 編集ツールバーは imePadding で IME と一緒に動く。IME の表示完了とボタン位置の静止を
+         * 待ってから押し、表示途中の移動で DOWN と UP が別の位置に当たらないようにする。
+         */
+        private fun awaitSettledEditorOption(label: String) {
+            ime.awaitActualVisible {
+                composeRule.onAllNodesWithContentDescription(existingEditor).fetchSemanticsNodes()
+                    .singleOrNull()?.config?.getOrNull(SemanticsProperties.Focused) == true
+            }
+            var previous: Rect? = null
+            var stable = 0
+            composeRule.waitUntil(5_000) {
+                val bounds = composeRule.onAllNodesWithText(label).fetchSemanticsNodes()
+                    .singleOrNull()?.boundsInRoot
+                stable = if (bounds != null && bounds == previous) stable + 1 else 0
+                previous = bounds
+                stable >= 2
+            }
         }
         fun outside() = tap(point(.92f, .24f))
         private var lastComposeDown: Long? = null

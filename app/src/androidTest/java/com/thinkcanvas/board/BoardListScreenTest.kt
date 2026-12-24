@@ -808,6 +808,13 @@ class BoardListScreenTest {
             scenario.recreate()
             awaitText("再作成しても消えない失敗")
             assertTrue(vm.state.value is BoardListActionState.Failed)
+            // semantics は Dialog の window が入力を受けられる前に現れる。再作成直後に外側を注入すると
+            // 下の window に届いて閉じないため、失敗表示がアクティブな window に見えるまで待つ。
+            composeRule.waitUntil(5_000) {
+                find(automation.rootInActiveWindow) {
+                    it.isVisibleToUser && it.text?.toString() == "再作成しても消えない失敗"
+                } != null
+            }
 
             val width = context.resources.displayMetrics.widthPixels.toFloat()
             val height = context.resources.displayMetrics.heightPixels.toFloat()
