@@ -38,6 +38,15 @@ ThinkCanvas は単一の Android app module で構成します。製品の振る
 - Compose、Room 3、Jetpack Ink、Android 標準APIを優先します。現在の依存版・SDK値は
   [app設定](../../app/build.gradle.kts)、[root設定](../../build.gradle.kts) と
   [Gradle Wrapper](../../gradle/wrapper/gradle-wrapper.properties)が根拠です。
+- APK の配布経路と署名鍵は [Android 実機確認](../runbooks/device-verification.md) に従います。
+  証明書 SHA-256 fingerprint の照合値は経路ごとに置き場所を分けます。internal release
+  （`com.thinkcanvas.internal`）は既存インストールを更新し続ける長期の署名なので、照合値を
+  `internal-release.yml` に固定し、変更は main へのレビュー済み変更だけで行います。PR debug
+  （`com.thinkcanvas.internal.debug`）の照合値は PR 専用鍵と一緒に repository secret
+  （`THINKCANVAS_PR_DEBUG_CERT_SHA256`）として登録し、鍵を作り直すときにまとめて差し替えます。
+  internal release は、配布する commit で Android checks の基本ジョブと main regression が
+  成功していることを前提にし、workflow 定義の中だけで確認します（過去の commit を checkout するため、
+  その commit のファイルに依存させません）。
 - IMEの未解明事象と隔離は [専用runbook](../runbooks/ime-quarantine.md)に従います。
   文書の整理を理由に隔離・テストの合格条件を変えません。
 
