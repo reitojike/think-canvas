@@ -67,16 +67,26 @@ class ShardPlanTest(unittest.TestCase):
         union = [identity for values in planned for identity in values]
         self.assertEqual(self.plan["shard_count"], 3)
         self.assertEqual(len(planned), 3)
-        self.assertEqual(len(union), 276)
-        self.assertEqual(len(set(union)), 276)
+        # 件数は固定せず、manifest の全分類から quarantine を除いた集合と照合する。
+        derived = {identity for values in self.manifest["suites"].values() for identity in values} - quarantine
+        self.assertGreater(len(derived), 0)
+        self.assertEqual(len(union), len(derived))
+        self.assertEqual(len(set(union)), len(derived))
+        self.assertEqual(self.plan["expected_count"], len(derived))
         self.assertEqual(sorted(union), expected)
         self.assertFalse(set(union) & quarantine)
         self.assertTrue(all(values for values in planned))
 
-    def test_plan_matches_runner_shard_counts_observed_in_experiment(self):
-        # PR #265 の分割数3 run で runner が実際に返した shard 別件数（91 / 98 / 86）に、
-        # #263 で追加された画像取り込みテスト1件（shard 3 に入る）を加えた件数。
-        self.assertEqual([shard["expected_count"] for shard in self.plan["shards"]], [91, 98, 87])
+    def test_plan_shards_follow_runner_formula_for_current_manifest(self):
+        # 件数を固定しない。runner の割り当て式との一致は java_string_hash の既知値と、
+        # CI の shard ごとの fresh XML と期待 identity の exact 照合で確かめる。
+        expected = shards.SUITES.receipt_payload(self.manifest, "non-quarantined")["expected"]
+        for shard in self.plan["shards"]:
+            index = shard["shard_index"]
+            members = sorted(i for i in expected if shards.runner_shard_index(i) == index)
+            self.assertEqual(shard["expected"], members)
+            self.assertEqual(shard["expected_count"], len(members))
+        self.assertEqual(sum(shard["expected_count"] for shard in self.plan["shards"]), len(expected))
 
     def test_planning_rejects_partition_hole(self):
         with patch.object(shards, "runner_shard_index", return_value=-2):
@@ -176,7 +186,7 @@ class ShardVerificationTest(unittest.TestCase):
 
     def test_exact_shard_passes(self):
         code, _, payload, _ = self.inspect(0, self.expected(0))
-        self.assertEqual((code, payload["shard_status"], payload["tests"]), (0, "valid", 91))
+        self.assertEqual((code, payload["shard_status"], payload["tests"]), (0, "valid", len(self.expected(0))))
         self.assertEqual(payload["gmd_duration_seconds"], 60)
 
     def test_zero_test_shard_is_harness_invalid(self):
@@ -220,12 +230,13 @@ class ShardVerificationTest(unittest.TestCase):
     def test_other_shard_count_is_rejected(self):
         self.assertEqual(self.inspect(0, self.expected(0), count=4)[0], 1)
 
-    def test_union_passes_with_exact_276(self):
+    def test_union_passes_with_exact_non_quarantined_lane(self):
         self.stage_all()
         code, _, report = self.verify()
         self.assertEqual((code, report["sample_status"], report["exact_union_match"], report["tests"]),
-                         (0, "valid", True, 276))
-        self.assertEqual([shard["tests"] for shard in report["shards"]], [91, 98, 87])
+                         (0, "valid", True, self.plan["expected_count"]))
+        self.assertEqual([shard["tests"] for shard in report["shards"]],
+                         [shard["expected_count"] for shard in self.plan["shards"]])
         self.assertFalse(report["duplicate"] or report["missing"] or report["unexpected"])
 
     def test_union_rejects_missing_shard(self):

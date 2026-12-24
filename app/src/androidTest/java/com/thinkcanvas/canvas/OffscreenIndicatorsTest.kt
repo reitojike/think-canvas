@@ -316,8 +316,8 @@ class OffscreenIndicatorsTest {
         unchanged()
     }
 
-    @Test fun singleSelectionFamiliesNavigateWithoutHistoryOrSaving() {
-        val cases = listOf(note.text, "四角: Selection shape", "囲み: Cluster", "ペンの線", "矢印")
+    @Test fun singleTextAndRegionSelectionsNavigateWithoutHistoryOrSaving() {
+        val cases = listOf(note.text, "囲み: Cluster") // 実測値が移動先に入る2族。他の族は JVM 側で網羅する。
         for (label in cases) withBoard(defaults.copy(shapes = listOf(rectangle, region))) {
             if (label == note.text) action(label, "選択に追加") else click(label)
             outsideToLeft()

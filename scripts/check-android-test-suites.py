@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from datetime import date
 import json
 import os
 from pathlib import Path
@@ -13,10 +14,10 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "scripts/android-test-suites.json"
 CATEGORIES = ("smoke", "full_only", "jvm_candidate", "review_required")
-MIGRATION_COUNTS = dict(smoke=90, full_only=182, jvm_candidate=9, review_required=0)
 SMOKE_ANNOTATION = "com.thinkcanvas.test.PrSmoke"
 FLAKY_ANNOTATION = "androidx.test.filters.FlakyTest"
-LANE_COUNTS = {"smoke": 87, "non-quarantined": 276, "quarantine": 5, "full": 281}
+# 件数は manifest のリストから求める。実際の inventory は runner の fresh XML と exact に照合する。
+LANES = ("smoke", "non-quarantined", "quarantine", "full")
 IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 IDENTITY_RE = re.compile(rf"^(?:{IDENTIFIER}\.)+{IDENTIFIER}#{IDENTIFIER}$")
 
@@ -48,19 +49,27 @@ def validate_manifest(path: Path) -> dict:
         partition.extend(values)
     if len(partition) != len(set(partition)):
         fail("ANDROID_TEST_SUITE_MANIFEST_DUPLICATE")
-    # These counts freeze the current inventory revision, not actual runner discovery.
-    if {category: len(suites[category]) for category in CATEGORIES} != MIGRATION_COUNTS:
-        fail("ANDROID_TEST_SUITE_MIGRATION_SNAPSHOT_DRIFT")
-    quarantine = manifest.get("quarantine", {})
+    quarantine = manifest.get("quarantine")
+    if not isinstance(quarantine, dict):
+        fail("ANDROID_TEST_SUITE_QUARANTINE_INVALID")
+    issue = quarantine.get("issue")
+    review_date = quarantine.get("review_date")
     expected = quarantine.get("expected")
-    if (quarantine.get("issue") != 106 or quarantine.get("review_date") != "2026-10-30"
+    if (not isinstance(issue, int) or isinstance(issue, bool) or issue <= 0
+            or not isinstance(review_date, str) or not _iso_date(review_date)
             or not isinstance(expected, list) or not all(isinstance(v, str) for v in expected)):
         fail("ANDROID_TEST_SUITE_QUARANTINE_INVALID")
-    if (len(expected) != 5 or expected != sorted(set(expected))
-            or not set(expected) <= set(partition)
-            or len(set(expected) & set(suites["smoke"])) != 3):
-        fail("ANDROID_TEST_SUITE_QUARANTINE_SNAPSHOT_DRIFT")
+    # quarantine の identity は manifest の分類にある identity だけを、重複なく並べる。
+    if expected != sorted(set(expected)) or not set(expected) <= set(partition):
+        fail("ANDROID_TEST_SUITE_QUARANTINE_MISMATCH")
     return manifest
+
+
+def _iso_date(value: str) -> bool:
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
 
 
 def receipt_payload(manifest: dict, lane: str = "smoke") -> dict:
@@ -80,7 +89,7 @@ def receipt_payload(manifest: dict, lane: str = "smoke") -> dict:
         "lane": lane,
         "annotation": SMOKE_ANNOTATION if lane == "smoke" else FLAKY_ANNOTATION if lane == "quarantine" else None,
         "notAnnotation": FLAKY_ANNOTATION if lane in ("smoke", "non-quarantined") else None,
-        "expected_count": LANE_COUNTS[lane],
+        "expected_count": len(expected),
         "expected": sorted(expected),
         "sha": os.environ.get("GITHUB_SHA"),
         "run_id": os.environ.get("GITHUB_RUN_ID"),
@@ -179,7 +188,7 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     sub = parser.add_subparsers(dest="command", required=True)
     validate = sub.add_parser("validate")
-    validate.add_argument("--suite", choices=LANE_COUNTS, default="smoke")
+    validate.add_argument("--suite", choices=LANES, default="smoke")
     validate.add_argument("--receipt-out", type=Path)
     validate.set_defaults(func=command_validate)
     verify = sub.add_parser("verify-smoke")
@@ -187,7 +196,7 @@ def main() -> None:
     verify.add_argument("--verification-out", type=Path, required=True)
     verify.set_defaults(func=command_verify_suite, suite="smoke")
     verify_suite = sub.add_parser("verify-suite")
-    verify_suite.add_argument("--suite", choices=LANE_COUNTS, required=True)
+    verify_suite.add_argument("--suite", choices=LANES, required=True)
     verify_suite.add_argument("--started-at", type=Path, required=True)
     verify_suite.add_argument("--verification-out", type=Path, required=True)
     verify_suite.set_defaults(func=command_verify_suite)
