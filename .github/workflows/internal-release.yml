@@ -129,6 +129,13 @@ jobs:
           THINKCANVAS_VERSION_NAME: ${{ inputs.tag }}
           THINKCANVAS_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew :app:assembleInternal --no-daemon
+      - name: internal の R8 マッピングを保存
+        uses: actions/upload-artifact@v7
+        with:
+          name: mapping-internal-${{ inputs.tag }}
+          path: app/build/outputs/mapping/internal/mapping.txt
+          # R8 有効化前の commit も配布できるようにする。
+          if-no-files-found: warn
       - name: APK の署名と識別子を確認
         run: |
           set -euo pipefail
