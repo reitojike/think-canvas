@@ -14,7 +14,8 @@ $secretPatterns = @(
     'AIza[0-9A-Za-z_-]{30,}',
     '(?i)(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["'']?[A-Za-z0-9+/=_-]{16,}',
     '[A-Za-z]:\\Users\\[^\\\s]+\\',
-    ('/Users/' + '[^/\s]+/')
+    ('/Users/' + '[^/\s]+/'),
+    ('/home/' + '[^/\s]+/')
 )
 
 $issues = New-Object System.Collections.Generic.List[string]
