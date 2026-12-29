@@ -265,4 +265,10 @@
     <string name="board_backup_import_limit">バックアップが容量または要素数の上限を超えています。元の端末で少数のボードずつ書き出したファイルをお使いください。1件のボードだけで上限を超える場合は、この形式では読み込めません。</string>
     <string name="board_backup_memory_failed">メモリ不足で処理結果を確認できませんでした。もう一度操作する前にボード一覧を確認してください。</string>
     <string name="board_backup_reload_failed">読み込み後に一覧を更新できませんでした。アプリを開き直して一覧を確認してください。</string>
+    <string name="draft_restore_title">書きかけを復元しますか？</string>
+    <string name="draft_restore_message">前回の入力途中のテキストがあります。復元しても、「完了」するまでは保存されません。</string>
+    <string name="draft_restore_confirm">復元</string>
+    <string name="draft_restore_discard">破棄</string>
+    <string name="draft_restore_failed">書きかけを復元できませんでした</string>
+    <string name="draft_checkpoint_failed">書きかけを退避できませんでした</string>
 </resources>

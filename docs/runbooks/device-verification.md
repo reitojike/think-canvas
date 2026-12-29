@@ -183,3 +183,22 @@ TalkBack を有効にした状態で、次の 6 段階を順に一周します�
 - 検証の記録はリポジトリに残さず、[Issue #236](https://github.com/reitojike/think-canvas/issues/236) または該当する pull request に記録します。[TalkBack 確認表](talkback-checklist.md) は再利用する要件一覧と確認の観点として使い、「実機確認の結果」欄・「備考」欄・「静的照合の結果」欄へ結果を書き込みません。
 - 各要件の合否と観察内容（読み上げ文言の違和感、フォーカス迷子、到達不可など）は、確認表の要件 ID を添えて Issue / PR に記録します。
 - 一周確認の全体サマリ、確認環境、見つかった不足の一覧と機能ごとの Issue 分割も [Issue #236](https://github.com/reitojike/think-canvas/issues/236) に記録します。
+
+## 書きかけの process 終了時復元（#294）
+
+計装の DraftRecoveryActivityTest は、Activity 再生成前に ViewModelStore を空にして通常の
+saved-instance-state 経路を使う決定的な代替確認であり、OS の process 終了そのものとは区別する。
+以下は test 専用のエミュレータ上の debug アプリと合成ボードだけで実施する。利用者の端末・データを
+消したり、force-stop や task swipe を OS による process 終了の代用にしたりしない。
+
+1. ボードで既存または新規テキストを編集し、本文・位置・文字種・色を記録する。
+   「完了」せずに Home へ戻る。退避は非同期なので少し待ち、バックグラウンド状態を確かめる。
+2. test 専用デバイスの debug applicationId について adb -s <test-device> shell pidof <debug-package> を記録し、
+   adb -s <test-device> shell am kill <debug-package> を実行する。pid が無いことを確かめ、
+   履歴から同じ task を再開する。新しい pid と同じボードの復元確認を記録する。
+3. 復元前は保存済み内容が変わっていないこと、復元を押した後に本文・種類・色・位置が戻り
+   編集状態のままであることを確認する。その後「完了」し、再開して確定済み内容が1回だけ反映されることを確かめる。
+4. 別の合成 draft で「破棄」を選び、保存済み内容の不変を確かめる。明示終了後の新しい task では復元を
+   出さないこと、別のボードに誤復元しないことも確認する。
+
+対象 APK の hash、実行前後の pid、各シナリオの成否を Issue/PR に記録する。

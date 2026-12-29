@@ -1,10 +1,14 @@
 package com.thinkcanvas
 
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.canvas.BoardState
 import com.thinkcanvas.canvas.TextEditorSession
+import com.thinkcanvas.canvas.DraftRecoveryRecord
+import com.thinkcanvas.canvas.unsubmittedDraft
+import com.thinkcanvas.canvas.revealRestoredDraft
 import com.thinkcanvas.canvas.ViewportHistory
 import com.thinkcanvas.canvas.TextElement
 import com.thinkcanvas.canvas.ImageElement
@@ -65,7 +69,7 @@ class BoardSessionViewModel(
         val shareReceipt: ShareImportReceiptRow? = null,
     )
 
-    private val sessions = mutableMapOf<Long, Session>()
+    private val sessions = mutableStateMapOf<Long, Session>()
     private val imageRootOwner = UUID.randomUUID().toString()
     private var imageRootsOperation: ((String, Set<String>) -> Unit)? = null
 
@@ -89,6 +93,28 @@ class BoardSessionViewModel(
 
     fun textEditorFor(boardId: Long, initial: BoardSnapshot): TextEditorSession =
         sessionFor(boardId, initial).textEditor
+
+    internal fun recoveryDrafts(): Map<Long, DraftRecoveryRecord> = sessions.mapNotNull { (id, session) ->
+        val record = session.textEditor.unsubmittedDraft(id, session.board)
+        record?.takeIf { session.saveState.value == BoardSaveState.Idle }?.let { id to it }
+    }.toMap()
+
+    internal fun canRestoreDraft(record: DraftRecoveryRecord): Boolean {
+        val session = sessions[record.boardId] ?: return false
+        val editor = session.textEditor
+        return session.saveState.value == BoardSaveState.Idle &&
+            editor.draft.value == null && editor.pendingDraftAcknowledgement.value == null &&
+            editor.regionNameDraft.value == null && editor.imageDescriptionDraft.value == null &&
+            editor.pendingImageAcknowledgement.value == null && record.matches(session.board)
+    }
+
+    internal fun restoreDraft(record: DraftRecoveryRecord): Boolean {
+        if (!canRestoreDraft(record)) return false
+        val session = checkNotNull(sessions[record.boardId])
+        session.viewportHistory.revealRestoredDraft(record.draft)
+        session.textEditor.draft.value = record.draft
+        return true
+    }
 
     fun viewportHistoryFor(boardId: Long, initial: BoardSnapshot): ViewportHistory =
         sessionFor(boardId, initial).viewportHistory
