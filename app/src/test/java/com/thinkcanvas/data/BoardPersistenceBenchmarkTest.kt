@@ -7,6 +7,7 @@ import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.image.ImageAssetStore
 import com.thinkcanvas.image.ImageImportCheckpoint
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,7 +66,7 @@ class BoardPersistenceBenchmarkTest {
                     var read: ListCounts? = null
                     val listRead = measure { read = readListQueries(dao) }
                     assertEquals(expected, read)
-                    assertEquals(rows.inkStrokes.map { it.id }.toSet(), dao.inkStrokes(board.id).map { it.id }.toSet())
+                    assertSameRows(rows, dao, board.id)
 
                     record("dao", spec, snapshot, "save", save)
                     record("dao", spec, snapshot, "list_read", listRead)
@@ -129,6 +130,41 @@ class BoardPersistenceBenchmarkTest {
             inkElements = inkGroups.size,
             images = snapshots.sumOf { it.images.size },
         )
+    }
+
+    /**
+     * 保存した各行と、DAO から読み戻した各行を ID で突き合わせて全項目を比べる。計測区間の外で呼ぶこと。
+     *
+     * テキスト・図形・矢印・画像の行は値だけを持つ data class なので equals で全項目を比べる。
+     * Ink の行は inputs（ByteArray）を持ち、data class の equals では配列が参照で比べられるため、
+     * inputs 以外の項目は inputs を同じ空配列に置き換えた copy 同士の equals で、inputs はバイト列の内容
+     * （assertArrayEquals。内部で java.util.Arrays.equals を使う）で比べる。
+     */
+    private suspend fun assertSameRows(expected: BenchmarkBoardRows, dao: CanvasDao, boardId: Long) {
+        assertSameRowsById("texts", expected.texts, dao.allTexts().filter { it.boardId == boardId }) { it.id }
+        assertSameRowsById("shapes", expected.shapes, dao.allShapes().filter { it.boardId == boardId }) { it.id }
+        assertSameRowsById("arrows", expected.arrows, dao.allArrows().filter { it.boardId == boardId }) { it.id }
+        assertSameRowsById("images", expected.images, dao.allImages().filter { it.boardId == boardId }) { it.id }
+
+        val actualInk = dao.allInkStrokes().filter { it.boardId == boardId }.associateBy { it.id }
+        assertEquals("inkStrokes の件数", expected.inkStrokes.size, actualInk.size)
+        assertEquals("inkStrokes の ID", expected.inkStrokes.map { it.id }.toSet(), actualInk.keys)
+        for (saved in expected.inkStrokes) {
+            val loaded = actualInk.getValue(saved.id)
+            assertEquals("inkStrokes ${saved.id} の inputs 以外の項目",
+                saved.copy(inputs = NO_INPUTS), loaded.copy(inputs = NO_INPUTS))
+            assertTrue("inkStrokes ${saved.id} の inputs が空", saved.inputs.isNotEmpty())
+            assertArrayEquals("inkStrokes ${saved.id} の inputs", saved.inputs, loaded.inputs)
+        }
+    }
+
+    private fun <T> assertSameRowsById(label: String, expected: List<T>, actual: List<T>, id: (T) -> String) {
+        val actualById = actual.associateBy(id)
+        assertEquals("$label の件数", expected.size, actual.size)
+        assertEquals("$label の ID", expected.map(id).toSet(), actualById.keys)
+        for (saved in expected) {
+            assertEquals("$label ${id(saved)} の内容", saved, actualById.getValue(id(saved)))
+        }
     }
 
     private fun assertSameContent(expected: BoardSnapshot, actual: BoardSnapshot) {
@@ -225,6 +261,7 @@ class BoardPersistenceBenchmarkTest {
         private const val WARMUP_ITERATIONS = 2
         private const val MEASURED_ITERATIONS = 5
         private const val NANOS_PER_MILLI = 1_000_000.0
+        private val NO_INPUTS = ByteArray(0)
 
         /** Gradle の単体テストは module のディレクトリで動くため、app/build/reports/perf に残る。 */
         private val REPORT_FILE = File("build/reports/perf/board-persistence-jvm.tsv")
