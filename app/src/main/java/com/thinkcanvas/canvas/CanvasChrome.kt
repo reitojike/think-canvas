@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +89,22 @@ internal fun CanvasViewHistoryControl(
             modifier = Modifier.size(48.dp).semantics { contentDescription = forwardLabel }) {
             Text("→", color = if (canForward) ink else muted, fontSize = 23.sp)
         }
+    }
+}
+
+@Composable
+internal fun CanvasFitControl(enabled: Boolean, onClick: () -> Unit, onBounds: (LayoutCoordinates) -> Unit) {
+    val label = stringResource(R.string.canvas_fit_all)
+    Box(
+        modifier = Modifier.padding(end = 4.dp).size(48.dp)
+            .onGloballyPositioned { onBounds(it) }
+            .background(Color.White, RoundedCornerShape(16.dp)).pillBorder(ZOOM_PILL_RADIUS_DP)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(stringResource(R.string.canvas_fit_all_short), fontSize = 11.sp,
+            color = if (enabled) ink else muted, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 

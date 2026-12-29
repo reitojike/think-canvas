@@ -151,6 +151,8 @@
     <string name="canvas_view_back">前の視点へ戻る</string>
     <string name="canvas_view_forward">次の視点へ進む</string>
     <string name="canvas_zoom_description">倍率を切り替える、%1$s</string>
+    <string name="canvas_fit_all">全体へフィット</string>
+    <string name="canvas_fit_all_short">全体</string>
     <!-- キャンバス上の要素 -->
     <string name="element_move_left">左へ移動</string>
     <string name="element_move_right">右へ移動</string>

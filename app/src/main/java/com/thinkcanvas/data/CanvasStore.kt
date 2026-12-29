@@ -63,6 +63,8 @@ class CanvasStore internal constructor(
         directories = CanvasStoreDirectories(context.cacheDir, File(context.filesDir, "share-import")),
     )
 
+    internal val viewportPreferences = BoardViewportPreferences(preferences)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val operations = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
@@ -339,6 +341,7 @@ class CanvasStore internal constructor(
         val removed = dao.deleteBoard(boardId)
         if (removed) {
             val settings = preferences.edit()
+            viewportPreferences.remove(boardId, settings)
             if (preferences.getLong("lastOpenedBoardId", -1) == boardId)
                 settings.remove("lastOpenedBoardId")
             if (preferences.getLong("guideEligibleBoardId", -1) == boardId)

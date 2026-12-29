@@ -12,7 +12,12 @@ Session に BoardState、saveState、TextEditorSession、ViewportHistory を保�
 `viewportHistoryFor(boardId, initial)` は同じ session の履歴を返します。
 [MainActivity](../../app/src/main/java/com/thinkcanvas/MainActivity.kt) から CanvasScreen に渡すため、
 同じ ViewModel が生きている Activity 再生成やボードの離脱・復帰では履歴を再利用します。
-`discard(boardId)` はその session を除きます。process 終了後の復元や Room への永続化ではありません。
+`discard(boardId)` はその session を除きます。back/forward stack は process を越えて復元しません。
+最後の world focus と倍率だけを `CanvasStore` の利用状態 SharedPreferences に boardId 単位で保存します。
+CanvasScreen の初期測定後に保存値を camera に換算し、無効・未保存なら既存の全体fitを使います。
+既に初期化された session の視点を上書きしません。gesture/animation 中は debounce を停止し、
+操作の静定後350ms、画面離脱と onStop で現在視点を保存します。削除確定時は対象の記録を除き、
+Room・updatedAt・内容履歴・バックアップ・他ボードの記録は変更しません。
 
 [CanvasScreen](../../app/src/main/java/com/thinkcanvas/canvas/CanvasScreen.kt) は
 `ViewportHistory.viewportState` を camera の状態として使います。履歴が渡されない呼び出しでは
@@ -23,7 +28,8 @@ Session に BoardState、saveState、TextEditorSession、ViewportHistory を保�
 `ViewportHistory(capacity: Int = 80)`はcameraの`viewportState`、initialized、size/density、back/forward、最後の検索groupを持つ。
 
 - `resize(width, height, density = 1f)`: 正のfinite測定だけ受理。初期化後は旧中心を新sizeへ写す。entryなし。
-- `initialize(viewport)`: 測定後の初回fit、entryなし。
+- `initialize(viewport)` / `initializeFocus(focus)`: 測定後の初回fitまたは保存視点の復元、entryなし。
+  「全体へフィット」の操作も初回と同じ fit 計算を用い、通常の視点移動として記録します。
 - `focus(): ViewportFocus?`: 実cameraから取得。未初期化/無効ならnull。
 - `record(origin: ViewportFocus?, group: Any? = null): Boolean`: 現cameraと異なるoriginをbackへ追加。同じnon-null groupはまとめ、view forwardだけclear。上限超過で古いentryを落とす。
 - `back()/forward(): Viewport?`: 実現在focusを対向stackへ移しdestinationを返す。UIがanimationする。自己記録なし。

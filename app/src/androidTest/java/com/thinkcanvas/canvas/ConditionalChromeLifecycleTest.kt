@@ -1683,7 +1683,8 @@ class ConditionalChromeLifecycleTest {
             bounds(waitForActionable(instrumentation, "図形ツールを閉じる")))
         assertEquals("palette 展開だけでは視点controlを隠さない", history,
             bounds(waitForActionable(instrumentation, "前の視点へ戻る")))
-        val targets = tools + listOf(anchor, history, zoomBounds(instrumentation))
+        val fit = bounds(waitForActionable(instrumentation, "全体へフィット"))
+        val targets = tools + listOf(anchor, history, fit, zoomBounds(instrumentation))
         val minimum = 48f * instrumentation.targetContext.resources.displayMetrics.density - 1f
         targets.forEach { assertTrue("48dp target: $it", it.width() >= minimum && it.height() >= minimum) }
         targets.forEachIndexed { index, rect ->
