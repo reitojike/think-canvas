@@ -1,8 +1,11 @@
 package com.thinkcanvas.board
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.net.Uri
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.WindowInsets
@@ -10,6 +13,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
@@ -42,6 +47,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import com.thinkcanvas.BoardSessionViewModel
+import com.thinkcanvas.BoardBackupState
+import com.thinkcanvas.BoardBackupViewModel
 import com.thinkcanvas.BoardListAction
 import com.thinkcanvas.BoardListActionOutcome
 import com.thinkcanvas.BoardListActionState
@@ -197,6 +204,77 @@ class BoardListScreenTest {
             FileInputStream(descriptor.fileDescriptor).bufferedReader().use { it.readText() }
         } finally {
             descriptor.close()
+        }
+    }
+
+    @Test fun backupPickerPreservesSelectionAcrossRecreationAndCancellation() {
+        seed(listOf(BoardRow(1, "持ち出す一", 30), BoardRow(2, "持ち出す二", 20),
+            BoardRow(3, "対象外", 10)))
+        val archive = java.io.File.createTempFile("board-backup-ui-", ".zip", context.cacheDir)
+        val launches = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val cancelNext = java.util.concurrent.atomic.AtomicBoolean(false)
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                val action = intent.action
+                if (action != Intent.ACTION_CREATE_DOCUMENT && action != Intent.ACTION_OPEN_DOCUMENT) return null
+                launches += checkNotNull(action)
+                return if (cancelNext.getAndSet(false))
+                    Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+                else Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(archive)))
+            }
+        }
+        instrumentation.addMonitor(monitor)
+        val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
+        try {
+            awaitDescription("持ち出す一、", substring = true)
+            composeRule.onNodeWithText("バックアップ").performClick()
+            composeRule.onNodeWithText("選択を書き出す").assertIsNotEnabled()
+            val backupList = hasScrollAction() and hasContentDescription("書き出すボードを選択")
+            fun board(name: String) = composeRule.onNode(backupList)
+                .performScrollToNode(hasText(name) and isToggleable()).let {
+                    composeRule.onNode(hasText(name) and isToggleable())
+                }
+            board("持ち出す一").performClick()
+            board("持ち出す二").performClick()
+            scenario.recreate()
+            awaitText("選択を書き出す")
+            board("持ち出す一").assertIsOn()
+            board("持ち出す二").assertIsOn()
+            composeRule.onNodeWithText("選択を書き出す").performClick()
+            composeRule.waitUntil(10_000) {
+                var idle = false
+                scenario.onActivity { idle = ViewModelProvider(it)[BoardBackupViewModel::class.java]
+                    .state == BoardBackupState.Idle }
+                idle && archive.length() > 0 && launches.size == 1
+            }
+            assertEquals(listOf(Intent.ACTION_CREATE_DOCUMENT), launches.toList())
+            composeRule.onNodeWithText("バックアップ").performClick()
+            composeRule.onNodeWithText("バックアップを読み込む").performScrollTo().performClick()
+            composeRule.waitUntil(10_000) {
+                var idle = false
+                scenario.onActivity { idle = ViewModelProvider(it)[BoardBackupViewModel::class.java]
+                    .state == BoardBackupState.Idle }
+                idle && launches.size == 2
+            }
+            val boards = runBlocking { CanvasStore.get(context).boards() }
+            assertEquals(5, boards.size)
+            assertEquals(mapOf("持ち出す一" to 2, "持ち出す二" to 2, "対象外" to 1),
+                boards.groupingBy { it.name }.eachCount())
+            assertTrue(boards.map { it.id }.containsAll(listOf(1L, 2L, 3L)))
+            cancelNext.set(true)
+            composeRule.onNodeWithText("バックアップ").performClick()
+            composeRule.onNodeWithText("バックアップを読み込む").performScrollTo().performClick()
+            composeRule.waitUntil(5_000) {
+                var idle = false
+                scenario.onActivity { idle = ViewModelProvider(it)[BoardBackupViewModel::class.java]
+                    .state == BoardBackupState.Idle }
+                idle && launches.size == 3
+            }
+            assertEquals(boards, runBlocking { CanvasStore.get(context).boards() })
+        } finally {
+            scenario.close()
+            instrumentation.removeMonitor(monitor)
+            archive.delete()
         }
     }
 

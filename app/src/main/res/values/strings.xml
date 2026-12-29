@@ -243,4 +243,17 @@
     <string name="guide_save_failed">案内の状態を保存できません</string>
     <string name="image_clip_label">ThinkCanvas 画像</string>
     <string name="image_chooser_title">画像を共有</string>
+    <string name="board_backup_title">バックアップ</string>
+    <string name="board_backup_description">保存済みのボードを書き出します。読み込んだボードは新しく追加され、既存のボードを上書きしません。</string>
+    <string name="board_backup_selection">書き出すボードを選択</string>
+    <string name="board_backup_export_all">全件を書き出す</string>
+    <string name="board_backup_export_selected">選択を書き出す</string>
+    <string name="board_backup_import">バックアップを読み込む</string>
+    <string name="board_backup_running">バックアップを処理しています</string>
+    <string name="board_backup_export_done">バックアップを書き出しました</string>
+    <string name="board_backup_import_done">%1$d 件のボードを追加しました</string>
+    <string name="board_backup_picker_failed">ファイルの選択画面を開けませんでした</string>
+    <string name="board_backup_export_failed">バックアップを書き出せませんでした。出力先とファイル容量を確認してください。</string>
+    <string name="board_backup_import_failed">バックアップを読み込めませんでした。対応する形式・容量のファイルか確認してください。</string>
+    <string name="board_backup_reload_failed">読み込み後に一覧を更新できませんでした。アプリを開き直して一覧を確認してください。</string>
 </resources>

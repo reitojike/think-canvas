@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
         shareImports.initialize(File(filesDir, "share-import"), restoringTask,
             savedInstanceState?.getString("shareTaskToken"), initialText)
         val boardListActions = ViewModelProvider(this)[BoardListActionViewModel::class.java]
+        val boardBackup = ViewModelProvider(this)[BoardBackupViewModel::class.java]
         val page = mutableStateOf<Page>(Page.Loading)
         val cards = mutableStateOf<List<StoredBoard>>(emptyList())
         val guide = ViewModelProvider(this)[GuideViewModel::class.java]
@@ -181,6 +182,14 @@ class MainActivity : ComponentActivity() {
             val requestId = fileImageRequestId
             fileImageRequestId = null
             imageImports.receive(requestId, com.thinkcanvas.image.ImagePickerSource.FILE, uri)
+        }
+
+        val backupExportPicker = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+            boardBackup.receive(uri, exporting = true)
+        }
+        val backupImportPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            boardBackup.receive(uri, exporting = false)
         }
 
         fun dismissShare() {
@@ -293,10 +302,12 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        fun listTransferBusy() = boardListActions.state.value != BoardListActionState.Idle ||
+            boardBackup.state != BoardBackupState.Idle
+
         fun admitListOperation(start: () -> Unit) {
-            if (shareImports.state.blocksCanvas || imageImports.state.blocksCanvas || transientPending.value ||
-                boardListActions.state.value != BoardListActionState.Idle)
-                return
+            val importBlocked = shareImports.state.blocksCanvas || imageImports.state.blocksCanvas
+            if (importBlocked || transientPending.value || listTransferBusy()) return
             start()
         }
 
@@ -353,13 +364,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val listActionState = boardListActions.state.value
+            val backupState = boardBackup.state
             val importState = shareImports.state
             val imageState = imageImports.state
             fun baseImportReady(ignoreImage: Boolean = false): Boolean {
                 if (!ignoreImage && imageImports.state.blocksCanvas) return false
-                if (transientPending.value || guide.state.visible || errorMessage.value != null ||
-                    shareDialog.value != null || shareBusy.value ||
-                    boardListActions.state.value != BoardListActionState.Idle) return false
+                val dialogVisible = guide.state.visible || errorMessage.value != null || shareDialog.value != null
+                if (dialogVisible || transientPending.value || shareBusy.value) return false
+                if (listTransferBusy()) return false
                 return when (val shown = page.value) {
                     is Page.Board -> canvasOwnerId.value == shown.id && canvasNeutralGuard?.invoke() == true
                     Page.List -> listNeutralGuard?.invoke() ?: listReady.value
@@ -368,7 +380,8 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(imageState.phase, imageState.request?.requestId, imageState.launchNeeded,
                 page.value, canvasReady.value, canvasOwnerId.value, transientPending.value,
-                guide.state.visible, errorMessage.value, shareDialog.value, shareBusy.value, listActionState) {
+                guide.state.visible, errorMessage.value, shareDialog.value, shareBusy.value,
+                listActionState, backupState) {
                 val request = imageImports.state.request ?: return@LaunchedEffect
                 try {
                     when (imageImports.state.phase) {
@@ -426,7 +439,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(importState.phase, importState.request?.requestId,
                 importState.request?.destinationId, importState.writing, imageState.phase, imageState.hidden, page.value,
                 canvasReady.value, canvasOwnerId.value, listReady.value, transientPending.value, guide.state.visible,
-                errorMessage.value, shareDialog.value, shareBusy.value, listActionState) {
+                errorMessage.value, shareDialog.value, shareBusy.value, listActionState, backupState) {
                 val request = shareImports.state.request ?: return@LaunchedEffect
                 if (shareImports.state.writing) return@LaunchedEffect
                 try {
@@ -543,6 +556,26 @@ class MainActivity : ComponentActivity() {
                     BoardListActionState.Idle -> Unit
                 }
             }
+            LaunchedEffect(backupState) {
+                val completed = backupState as? BoardBackupState.Completed ?: return@LaunchedEffect
+                try {
+                    if (completed.importedCount != null) cards.value = store.boardsWithContent()
+                    lifecycle.withStateAtLeast(Lifecycle.State.STARTED) {
+                        if (boardBackup.state == completed) {
+                            if (completed.importedCount != null) {
+                                navigationTargetIsList = true
+                                page.value = Page.List
+                                notice(getString(R.string.board_backup_import_done, completed.importedCount))
+                            } else notice(getString(R.string.board_backup_export_done))
+                            boardBackup.consume(completed)
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    boardBackup.failReload(completed)
+                }
+            }
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = CanvasPalette.Ink,
                 secondary = CanvasPalette.Vermilion,
@@ -560,7 +593,22 @@ class MainActivity : ComponentActivity() {
                     }
                     Page.List -> BoardListScreen(cards.value,
                         imageResources = imageResources,
-                        externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas },
+                        externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
+                            boardBackup.state != BoardBackupState.Idle },
+                        backupBusy = backupState is BoardBackupState.Running,
+                        onBackupExport = { ids -> admitListOperation {
+                            if (boardBackup.begin(BoardBackupRequest.Export(ids))) {
+                                try { backupExportPicker.launch("thinkcanvas-backup.zip") }
+                                catch (_: RuntimeException) { boardBackup.failPicker() }
+                            }
+                        } },
+                        onBackupImport = { admitListOperation {
+                            if (boardBackup.begin(BoardBackupRequest.Import)) {
+                                try {
+                                    backupImportPicker.launch(arrayOf("application/zip", "application/octet-stream"))
+                                } catch (_: RuntimeException) { boardBackup.failPicker() }
+                            }
+                        } },
                         onImportReadiness = { ready, guard ->
                             if (page.value == Page.List) { listReady.value = ready; listNeutralGuard = guard }
                         },
@@ -589,7 +637,8 @@ class MainActivity : ComponentActivity() {
                                 showShare(stored.details.name, stored.snapshot, shareTypography)
                             }
                         } },
-                        onHelp = { if (!shareImports.state.blocksCanvas && !imageImports.state.blocksCanvas) guide.show() },
+                        onHelp = { if (!shareImports.state.blocksCanvas && !imageImports.state.blocksCanvas &&
+                            boardBackup.state == BoardBackupState.Idle) guide.show() },
                     )
                     is Page.Board -> key(current.id) {
                         CanvasScreen(current.state,
@@ -652,7 +701,8 @@ class MainActivity : ComponentActivity() {
                         }) { Text(stringResource(if (imageState.request?.accepted == null) R.string.image_import_pick_again else R.string.retry)) } },
                         dismissButton = { TextButton(onClick = { imageImports.hideFailure() }) { Text(stringResource(R.string.dialog_close)) } })
                 }
-                if (!guide.state.visible && errorMessage.value == null && shareDialog.value == null && !imageState.blocksCanvas) {
+                val noOtherDialog = !guide.state.visible && errorMessage.value == null && shareDialog.value == null
+                if (noOtherDialog && !imageState.blocksCanvas && backupState == BoardBackupState.Idle) {
                     ShareImportDialog(importState, importBoards.value,
                     destinationName = importBoards.value.firstOrNull { it.id == importState.request?.destinationId }?.name,
                     destinationReady = baseImportReady(),
@@ -687,6 +737,14 @@ class MainActivity : ComponentActivity() {
                     onStart = guide::start,
                     onDismiss = guide::dismiss,
                 )
+                if (backupState is BoardBackupState.Failed) {
+                    AlertDialog(onDismissRequest = { boardBackup.consume(backupState) },
+                        title = { Text(stringResource(R.string.operation_failed)) },
+                        text = { Text(stringResource(backupState.messageRes)) },
+                        confirmButton = { TextButton(onClick = { boardBackup.consume(backupState) }) {
+                            Text(stringResource(R.string.dialog_close))
+                        } })
+                }
                 (errorMessage.value ?: guide.state.error)?.let { message ->
                     fun dismissFailure() {
                         if (errorMessage.value != null) dismissListActionFailure()

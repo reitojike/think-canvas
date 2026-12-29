@@ -93,6 +93,12 @@ class ImageAssetStore internal constructor(private val directory: File,
 
     fun describe(assetId: String): ImageAsset = describeFile(file(assetId), assetId)
 
+    /** Called only by the store actor while its original-file references are stable. */
+    internal fun openOriginal(assetId: String): InputStream {
+        describe(assetId)
+        return file(assetId).inputStream()
+    }
+
     /** Actor-only; no pending copy exists when this startup sweep runs. */
     fun sweepStaging() {
         directory.listFiles()?.filter { it.isFile && it.name.endsWith(".partial") &&

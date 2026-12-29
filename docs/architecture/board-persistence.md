@@ -75,6 +75,20 @@ task復元とretryは[共有・画像取り込みの詳細契約](share-image-im
 一覧の遠景表示と出力用previewは別です。出力の計画は元のDBや編集履歴を変えません。
 PNG描画とAndroidへの受け渡しの操作契約は[ボード管理の仕様](../../specs/005-board-lifecycle/spec.md)を参照します。
 
+## 手動ボードバックアップ
+
+`BoardBackupCodec` の形式版1は Room schema と独立した、UTF-8 JSON の `manifest.json` と
+`assets/<UUID>.img` を含む ZIP です。画像は既存の保存済み素材の原本を一度ずつ格納します。
+SAF の入出力を Store の操作queueに通し、アプリの一時ファイルでZIPを組み立て・検査します。
+ZipFile の中央ディレクトリを検査し、各エントリの宣言サイズ・実読込み・CRC・重複・許可名・
+画像の参照集合を照合します。エントリ名を展開先にしないため Zip Slip を防ぎます。
+
+既存 `BoardSnapshot.duplicated` の要素ID・矢印接続の対応を再利用します。画像は既存
+`ImageAssetStore.import` で検証・新IDに保存し、寸法をmanifestと照合します。全件準備後に
+`createBoardsWithSnapshots` の単一Room transactionが内容を公開します。途中失敗の追加画像は
+操作queue内の通常collectorで回収し、途中終了後の孤立画像は起動時にも回収します。
+既存のボード・設定・共有receipt・Undo/Redoには書き込みません。
+
 ## 検証の入口
 
 - [BoardPersistenceTest](../../app/src/androidTest/java/com/thinkcanvas/data/BoardPersistenceTest.kt):
