@@ -1271,10 +1271,11 @@ class ConditionalChromeLifecycleTest {
     }
 
     private fun assertPaletteClosed(instrumentation: android.app.Instrumentation) {
-        composeRule.onNodeWithContentDescription("ペン").assertDoesNotExist()
+        // GLOBAL_ACTION_BACK の受理は app 側の状態遷移完了を保証しない。
         if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         waitForGone(instrumentation, "ペン")
         assertNotNull(waitForActionable(instrumentation, "図形ツールを開く"))
+        composeRule.onNodeWithContentDescription("ペン").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("図形ツールを閉じる").assertDoesNotExist()
         assertNull(findExact(checkNotNull(instrumentation.uiAutomation.rootInActiveWindow), "図形ツールを閉じる"))
     }
