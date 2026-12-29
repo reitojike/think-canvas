@@ -1,6 +1,9 @@
 package com.thinkcanvas
 
 import com.thinkcanvas.canvas.BoardSnapshot
+import com.thinkcanvas.canvas.Draft
+import com.thinkcanvas.canvas.TextElement
+import com.thinkcanvas.canvas.Viewport
 import com.thinkcanvas.canvas.TextColor
 import com.thinkcanvas.canvas.TextKind
 import kotlinx.coroutines.CompletableDeferred
@@ -12,10 +15,95 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardSessionViewModelTest {
+    @Test fun draftRecoveryUsesBoardIdentityAndDoesNotCommitOrChangeHistory() {
+        val original = TextElement(text = "before", kind = TextKind.TITLE, color = TextColor.VERMILION,
+            x = -20f, y = 41f)
+        val initial = BoardSnapshot(texts = listOf(original))
+        val first = testSessions()
+        val editor = first.textEditorFor(1, initial)
+        val draft = Draft(original.id, original.x, original.y, text = "after",
+            kind = TextKind.BODY, color = TextColor.INK)
+        editor.draft.value = draft
+        val record = first.recoveryDrafts().getValue(1L)
+        val restored = testSessions()
+        restored.setSaveOperation { _, _ -> error("Unconfirmed restore must not save") }
+        restored.stateFor(2, initial)
+        assertFalse(restored.restoreDraft(record))
+        assertNull(restored.textEditorFor(2, initial).draft.value)
+        val board = restored.stateFor(1, initial)
+        assertTrue(restored.restoreDraft(record))
+        assertEquals(draft, restored.textEditorFor(1, initial).draft.value)
+        assertEquals(initial, board.snapshot())
+        assertFalse(board.canUndo)
+        assertFalse(restored.restoreDraft(record))
+    }
+
+    @Test fun draftRecoveryExcludesMissingOrChangedOriginalAndIncludesNewText() {
+        val original = TextElement(text = "before", x = 1f, y = 2f)
+        val initial = BoardSnapshot(texts = listOf(original))
+        val first = testSessions()
+        val editor = first.textEditorFor(1, initial)
+        editor.draft.value = Draft(original.id, original.x, original.y, text = "new")
+        val record = first.recoveryDrafts().getValue(1L)
+        val stale = testSessions()
+        stale.stateFor(1, BoardSnapshot(texts = listOf(original.copy(text = "another"))))
+        assertFalse(stale.restoreDraft(record))
+        val missing = testSessions()
+        missing.stateFor(1, BoardSnapshot())
+        assertFalse(missing.restoreDraft(record))
+        editor.draft.value = Draft(null, -3000f, 6000f, text = "uncommitted")
+        val newRecord = first.recoveryDrafts().getValue(1L)
+        val newOwner = testSessions()
+        val board = newOwner.stateFor(1, initial)
+        val navigation = newOwner.viewportHistoryFor(1, initial)
+        navigation.resize(400f, 600f)
+        navigation.initialize(Viewport())
+        assertTrue(newOwner.restoreDraft(newRecord))
+        assertEquals(200f to 300f,
+            navigation.viewportState.value.worldToScreen(newRecord.draft.x, newRecord.draft.y))
+        assertFalse(navigation.canBack)
+        assertEquals(newRecord.draft, newOwner.textEditorFor(1, initial).draft.value)
+        assertEquals(initial, board.snapshot())
+        assertFalse(board.canUndo)
+    }
+
+    @Test fun draftRecoveryNeverTreatsSubmittedFailedOrCancelledEditAsUnconfirmed() {
+        val sessions = testSessions()
+        val initial = BoardSnapshot()
+        val board = sessions.stateFor(1, initial)
+        val editor = sessions.textEditorFor(1, initial)
+        editor.draft.value = Draft(null, 1f, 2f)
+        assertTrue(sessions.recoveryDrafts().isEmpty())
+        editor.draft.value = Draft(null, 1f, 2f, text = "cancel")
+        assertTrue(sessions.recoveryDrafts().containsKey(1L))
+        editor.draft.value = null
+        assertTrue(sessions.recoveryDrafts().isEmpty())
+        editor.draft.value = Draft(null, 1f, 2f, text = "submitted")
+        val first = CompletableDeferred<Unit>()
+        val retry = CompletableDeferred<Unit>()
+        var writes = 0
+        sessions.setSaveOperation { _, _ -> if (++writes == 1) first else retry }
+        val created = checkNotNull(board.create("submitted", TextKind.BODY, TextColor.INK, 1f, 2f))
+        editor.pendingNewElementId.value = created.id
+        editor.pendingDraftAcknowledgement.value = sessions.requestSave(1, board.snapshot())
+        assertTrue(sessions.recoveryDrafts().isEmpty())
+        first.completeExceptionally(IllegalStateException("save failure"))
+        assertTrue(sessions.saveStateFor(1, initial).value is BoardSaveState.Failed)
+        assertEquals("submitted", editor.draft.value?.text)
+        assertTrue(sessions.recoveryDrafts().isEmpty())
+        sessions.retrySave(1)
+        retry.complete(Unit)
+        assertTrue(checkNotNull(editor.pendingDraftAcknowledgement.value).isCompleted)
+        assertEquals(2, writes)
+        assertTrue(sessions.recoveryDrafts().isEmpty())
+        assertEquals(listOf(created), board.elements)
+    }
+
     private fun image() = com.thinkcanvas.canvas.ImageElement(
         assetId = "8c0a9b01-94fd-404c-944d-62c1249b4d01", x = 1f, y = 2f,
         width = 200f, height = 100f, intrinsicWidth = 400, intrinsicHeight = 200)
