@@ -8,6 +8,7 @@ import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import com.thinkcanvas.board.duplicated
 import com.thinkcanvas.backup.BackupBoard
+import com.thinkcanvas.backup.BackupModelBudget
 import com.thinkcanvas.backup.BoardBackupCodec
 import com.thinkcanvas.canvas.ArrowEnd
 import com.thinkcanvas.canvas.BoardSnapshot
@@ -222,7 +223,14 @@ class CanvasStore internal constructor(
     suspend fun exportBackup(boardIds: Set<Long>?, openOutput: () -> OutputStream?) = submit {
         val boards = dao.boards().filter { boardIds == null || it.id in boardIds }
         require(boards.isNotEmpty() && (boardIds == null || boards.size == boardIds.size))
-        val backup = boards.map { BackupBoard(it.name, read(it).snapshot) }
+        val budget = BackupModelBudget()
+        val backup = buildList {
+            boards.forEach { board ->
+                val item = BackupBoard(board.name, read(board).snapshot)
+                budget.consumeBoard(item)
+                add(item)
+            }
+        }
         val archive = File.createTempFile("board-backup-", ".zip", backupDirectory)
         try {
             archive.outputStream().use { output ->

@@ -255,5 +255,8 @@
     <string name="board_backup_picker_failed">ファイルの選択画面を開けませんでした</string>
     <string name="board_backup_export_failed">バックアップを書き出せませんでした。出力先とファイル容量を確認してください。</string>
     <string name="board_backup_import_failed">バックアップを読み込めませんでした。対応する形式・容量のファイルか確認してください。</string>
+    <string name="board_backup_export_limit">バックアップが容量または要素数の上限を超えています。複数ボードは少数ずつ選んで書き出してください。1件のボードだけで上限を超える場合は、この形式では書き出せません。</string>
+    <string name="board_backup_import_limit">バックアップが容量または要素数の上限を超えています。元の端末で少数のボードずつ書き出したファイルをお使いください。1件のボードだけで上限を超える場合は、この形式では読み込めません。</string>
+    <string name="board_backup_memory_failed">メモリ不足で処理結果を確認できませんでした。もう一度操作する前にボード一覧を確認してください。</string>
     <string name="board_backup_reload_failed">読み込み後に一覧を更新できませんでした。アプリを開き直して一覧を確認してください。</string>
 </resources>

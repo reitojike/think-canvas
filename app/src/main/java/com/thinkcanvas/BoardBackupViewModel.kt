@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.thinkcanvas.backup.BackupLimitExceededException
 import com.thinkcanvas.data.CanvasStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -90,6 +91,12 @@ class BoardBackupViewModel(application: Application, private val saved: SavedSta
                 state = BoardBackupState.Completed(count)
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: BackupLimitExceededException) {
+                state = BoardBackupState.Failed(
+                    if (request is BoardBackupRequest.Export) R.string.board_backup_export_limit
+                    else R.string.board_backup_import_limit)
+            } catch (_: OutOfMemoryError) {
+                state = BoardBackupState.Failed(R.string.board_backup_memory_failed)
             } catch (_: Exception) {
                 state = BoardBackupState.Failed(
                     if (request is BoardBackupRequest.Export) R.string.board_backup_export_failed

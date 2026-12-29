@@ -28,6 +28,7 @@ import java.io.InputStream
 import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
@@ -116,12 +117,77 @@ class BoardBackupCodecTest {
             out.closeEntry()
         }
         var callbacks = 0
-        assertTrue(runCatching { BoardBackupCodec.read(file) { _, _ -> callbacks++ } }.isFailure)
+        assertTrue(runCatching { BoardBackupCodec.read(file) { _, _ -> callbacks++ } }
+            .exceptionOrNull() is BackupLimitExceededException)
         assertEquals(0, callbacks)
         assertTrue(runCatching {
             BoardBackupCodec.write(file.outputStream(), listOf(BackupBoard("A",
                 BoardSnapshot(images = listOf(image))))) { zeros(largeEntry) }
-        }.isFailure)
+        }.exceptionOrNull() is BackupLimitExceededException)
+        manifestLimits(file)
+        modelLimits(file)
+    }
+
+    private fun manifestLimits(file: File) {
+        val limit = BoardBackupCodec.MAX_MANIFEST_BYTES
+        val nameLength = (limit - emptyManifest.length + 1).toInt()
+        fun archive(length: Int) = zip(file) { out ->
+            out.putNextEntry(ZipEntry("manifest.json"))
+            out.write(emptyManifest.substringBefore("A").toByteArray())
+            val chunk = ByteArray(64 * 1024) { 'A'.code.toByte() }
+            var remaining = length
+            while (remaining > 0) {
+                val count = minOf(chunk.size, remaining)
+                out.write(chunk, 0, count)
+                remaining -= count
+            }
+            out.write(emptyManifest.substringAfter("A").toByteArray())
+            out.closeEntry()
+        }
+
+        archive(nameLength)
+        val accepted = BoardBackupCodec.read(file) { _, _ -> error("No assets") }
+        assertEquals(nameLength, accepted.single().name.length)
+        BoardBackupCodec.write(file.outputStream(), accepted) { error("No assets") }
+        ZipFile(file).use { assertEquals(limit, it.getEntry("manifest.json").size) }
+
+        archive(nameLength + 1)
+        assertTrue(runCatching { BoardBackupCodec.read(file) { _, _ -> error("No assets") } }
+            .exceptionOrNull() is BackupLimitExceededException)
+        assertTrue(runCatching {
+            BoardBackupCodec.write(file.outputStream(), listOf(accepted.single().copy(
+                name = accepted.single().name + "A"))) { error("No assets") }
+        }.exceptionOrNull() is BackupLimitExceededException)
+    }
+
+    private fun modelLimits(file: File) {
+        // One board + one Ink group + one stroke + points consume the same shared budget.
+        val pointCount = BoardBackupCodec.MAX_MODEL_ITEMS - 3
+        fun archive(count: Int) = zip(file) { out ->
+            val points = "[0,0,0],".repeat(count - 1) + "[0,0,0]"
+            out.entry("manifest.json",
+                """{"version":1,"boards":[["A",[],[],[],[["group","PEN",
+                    [["stroke",0,0,"TOUCH",[$points]]]]],[]]]}""")
+        }
+        archive(pointCount)
+        val accepted = BoardBackupCodec.read(file) { _, _ -> error("No assets") }
+        val snapshot = accepted.single().snapshot
+        val group = snapshot.ink.single()
+        val stroke = group.strokes.single()
+        assertEquals(pointCount, stroke.points.size)
+        BoardBackupCodec.write(file.outputStream(), accepted) { error("No assets") }
+        assertEquals(accepted, BoardBackupCodec.read(file) { _, _ -> error("No assets") })
+
+        archive(pointCount + 1)
+        assertTrue(runCatching { BoardBackupCodec.read(file) { _, _ -> error("No assets") } }
+            .exceptionOrNull() is BackupLimitExceededException)
+        val expanded = snapshot.copy(ink = listOf(group.copy(strokes = listOf(
+            stroke.copy(points = stroke.points + InkPoint(0f, 0f, 0L))))))
+        assertTrue(runCatching {
+            BoardBackupCodec.write(file.outputStream(), listOf(BackupBoard("A", expanded))) {
+                error("No assets")
+            }
+        }.exceptionOrNull() is BackupLimitExceededException)
     }
 
     @Test fun truncatedOrCorruptZipIsRejected() = withArchive { file ->

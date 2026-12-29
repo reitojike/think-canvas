@@ -78,7 +78,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.io.FileInputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class BoardListScreenTest {
@@ -207,6 +210,35 @@ class BoardListScreenTest {
         }
     }
 
+    private fun assertBackupCapacityFailure(
+        archive: File,
+        scenario: ActivityScenario<MainActivity>,
+        boards: List<BoardRow>,
+    ) {
+        // A highly compressed manifest whose actual and declared expanded size exceeds 8 MiB.
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            val block = ByteArray(64 * 1024)
+            repeat(128) { zip.write(block) }
+            zip.write(0)
+            zip.closeEntry()
+        }
+        composeRule.onNodeWithText("バックアップ").performClick()
+        composeRule.onNodeWithText("バックアップを読み込む").performScrollTo().performClick()
+        val message = context.getString(com.thinkcanvas.R.string.board_backup_import_limit)
+        awaitText(message)
+        composeRule.onNodeWithText(message).assertIsDisplayed()
+        assertEquals(boards, runBlocking { CanvasStore.get(context).boards() })
+        composeRule.onNodeWithText("閉じる").performClick()
+        composeRule.waitUntil(5_000) {
+            var idle = false
+            scenario.onActivity { idle = ViewModelProvider(it)[BoardBackupViewModel::class.java]
+                .state == BoardBackupState.Idle }
+            idle
+        }
+        assertEquals(boards, runBlocking { CanvasStore.get(context).boards() })
+    }
+
     @Test fun backupPickerPreservesSelectionAcrossRecreationAndCancellation() {
         seed(listOf(BoardRow(1, "持ち出す一", 30), BoardRow(2, "持ち出す二", 20),
             BoardRow(3, "対象外", 10)))
@@ -271,6 +303,8 @@ class BoardListScreenTest {
                 idle && launches.size == 3
             }
             assertEquals(boards, runBlocking { CanvasStore.get(context).boards() })
+            assertBackupCapacityFailure(archive, scenario, boards)
+            assertEquals(4, launches.size)
         } finally {
             scenario.close()
             instrumentation.removeMonitor(monitor)

@@ -12,11 +12,15 @@ import java.util.zip.ZipOutputStream
 
 data class BackupBoard(val name: String, val snapshot: BoardSnapshot)
 
+class BackupLimitExceededException(message: String) : IllegalArgumentException(message)
+
 /** Portable format version is independent of the Room database schema. */
 object BoardBackupCodec {
     const val MAX_UNCOMPRESSED_BYTES = 64L * 1024 * 1024
     // Allow ZIP headers and incompressible data, but bound staging as well.
     const val MAX_ARCHIVE_BYTES = 72L * 1024 * 1024
+    const val MAX_MANIFEST_BYTES = 8L * 1024 * 1024
+    const val MAX_MODEL_ITEMS = 100_000
     const val VERSION = 1
     private const val MANIFEST = "manifest.json"
     private const val MAX_ENTRIES = 10_000
@@ -38,10 +42,10 @@ object BoardBackupCodec {
         validateBackupBoards(boards)
         val budget = ByteBudget(MAX_UNCOMPRESSED_BYTES)
         val assets = assetIds(boards)
-        require(assets.size < MAX_ENTRIES) { "Too many backup entries" }
+        if (assets.size >= MAX_ENTRIES) throw BackupLimitExceededException("Too many backup entries")
         ZipOutputStream(BudgetOutput(output, ByteBudget(MAX_ARCHIVE_BYTES))).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
-            writeBackupManifest(BudgetOutput(zip, budget), boards)
+            writeBackupManifest(BudgetOutput(BudgetOutput(zip, budget), ByteBudget(MAX_MANIFEST_BYTES)), boards)
             zip.closeEntry()
             assets.forEach { id ->
                 zip.putNextEntry(ZipEntry(assetPath(id)))
@@ -53,7 +57,8 @@ object BoardBackupCodec {
 
     /** Opens a complete ZIP (including central directory). Callback must consume the entire asset. */
     fun read(archive: File, importAsset: (String, InputStream) -> Unit): List<BackupBoard> {
-        require(archive.isFile && archive.length() in 1..MAX_ARCHIVE_BYTES)
+        require(archive.isFile && archive.length() > 0)
+        if (archive.length() > MAX_ARCHIVE_BYTES) throw BackupLimitExceededException("Backup is too large")
         return ZipFile(archive).use { zip ->
             val entries = entries(zip)
             val budget = ByteBudget(MAX_UNCOMPRESSED_BYTES)
@@ -77,11 +82,13 @@ object BoardBackupCodec {
         val budget = ByteBudget(MAX_UNCOMPRESSED_BYTES)
         val enumeration = zip.entries()
         while (enumeration.hasMoreElements()) {
-            require(entries.size < MAX_ENTRIES) { "Too many backup entries" }
+            if (entries.size >= MAX_ENTRIES) throw BackupLimitExceededException("Too many backup entries")
             val entry = enumeration.nextElement()
             require(!entry.isDirectory && allowedPath(entry.name)) { "Invalid backup path" }
             require(entries.put(entry.name, entry) == null) { "Duplicate backup entry" }
             require(entry.size >= 0 && entry.crc >= 0)
+            if (entry.name == MANIFEST && entry.size > MAX_MANIFEST_BYTES)
+                throw BackupLimitExceededException("Manifest is too large")
             budget.consume(entry.size)
         }
         return entries
@@ -99,7 +106,7 @@ object BoardBackupCodec {
     private fun <T> checkedEntry(zip: ZipFile, entry: ZipEntry, budget: ByteBudget,
                                  consume: (InputStream) -> T): T =
         zip.getInputStream(entry).use { raw ->
-            val input = EntryInput(raw, budget)
+            val input = EntryInput(raw, budget, entry.size)
             val result = consume(input)
             require(input.read() == -1) { "Incomplete backup entry" }
             require(input.size == entry.size && input.crc.value == entry.crc) { "Invalid backup entry" }
@@ -111,12 +118,14 @@ private class ByteBudget(private val limit: Long) {
     private var consumed = 0L
 
     fun consume(count: Long) {
-        require(count >= 0 && count <= limit - consumed) { "Backup is too large" }
+        require(count >= 0)
+        if (count > limit - consumed) throw BackupLimitExceededException("Backup is too large")
         consumed += count
     }
 }
 
-private class EntryInput(private val raw: InputStream, private val budget: ByteBudget) : InputStream() {
+private class EntryInput(private val raw: InputStream, private val budget: ByteBudget,
+                         private val declaredSize: Long) : InputStream() {
     val crc = CRC32()
     var size = 0L
         private set
@@ -125,6 +134,7 @@ private class EntryInput(private val raw: InputStream, private val budget: ByteB
         val value = raw.read()
         if (value >= 0) {
             budget.consume(1)
+            require(size < declaredSize) { "Invalid backup entry size" }
             crc.update(value)
             size++
         }
@@ -135,6 +145,7 @@ private class EntryInput(private val raw: InputStream, private val budget: ByteB
         val count = raw.read(buffer, offset, length)
         if (count > 0) {
             budget.consume(count.toLong())
+            require(count.toLong() <= declaredSize - size) { "Invalid backup entry size" }
             crc.update(buffer, offset, count)
             size += count
         }

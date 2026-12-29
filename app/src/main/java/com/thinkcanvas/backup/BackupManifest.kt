@@ -42,6 +42,7 @@ internal fun writeBackupManifest(output: OutputStream, boards: List<BackupBoard>
 internal fun readBackupManifest(input: InputStream): List<BackupBoard> {
     val reader = JsonReader(InputStreamReader(input, Charsets.UTF_8.newDecoder()))
     reader.beginObject()
+    val budget = BackupModelBudget()
     var version: Int? = null
     var boards: List<BackupBoard>? = null
     while (reader.hasNext()) {
@@ -53,7 +54,7 @@ internal fun readBackupManifest(input: InputStream): List<BackupBoard> {
             }
             "boards" -> {
                 require(boards == null)
-                boards = reader.items(JsonReader::board)
+                boards = reader.items(budget) { board(budget) }
             }
             else -> error("Unexpected manifest field")
         }
@@ -75,14 +76,14 @@ private fun JsonWriter.board(board: BackupBoard) {
     }
 }
 
-private fun JsonReader.board(): BackupBoard = tuple {
+private fun JsonReader.board(budget: BackupModelBudget): BackupBoard = tuple {
     val name = string()
     BackupBoard(name, BoardSnapshot(
-        texts = items(JsonReader::text),
-        shapes = items(JsonReader::shape),
-        arrows = items(JsonReader::arrow),
-        ink = items(JsonReader::ink),
-        images = items(JsonReader::image),
+        texts = items(budget, decode = JsonReader::text),
+        shapes = items(budget, decode = JsonReader::shape),
+        arrows = items(budget, decode = JsonReader::arrow),
+        ink = items(budget) { ink(budget) },
+        images = items(budget, decode = JsonReader::image),
     ))
 }
 
@@ -131,8 +132,8 @@ private fun JsonWriter.ink(ink: InkElement) = tuple {
     value(ink.id); value(ink.kind.name); items(ink.strokes, JsonWriter::stroke)
 }
 
-private fun JsonReader.ink(): InkElement = tuple {
-    InkElement(string(), InkKind.valueOf(string()), items(JsonReader::stroke))
+private fun JsonReader.ink(budget: BackupModelBudget): InkElement = tuple {
+    InkElement(string(), InkKind.valueOf(string()), items(budget) { stroke(budget) })
 }
 
 private fun JsonWriter.stroke(stroke: InkStroke) = tuple {
@@ -140,8 +141,8 @@ private fun JsonWriter.stroke(stroke: InkStroke) = tuple {
     items(stroke.points, JsonWriter::inkPoint)
 }
 
-private fun JsonReader.stroke(): InkStroke = tuple {
-    InkStroke(string(), long(), long(), InkInputType.valueOf(string()), items(JsonReader::inkPoint))
+private fun JsonReader.stroke(budget: BackupModelBudget): InkStroke = tuple {
+    InkStroke(string(), long(), long(), InkInputType.valueOf(string()), items(budget, decode = JsonReader::inkPoint))
 }
 
 private fun JsonWriter.inkPoint(point: InkPoint) = tuple {
@@ -180,8 +181,41 @@ private fun <T> JsonWriter.items(items: List<T>, encode: JsonWriter.(T) -> Unit)
     items.forEach { encode(it) }
 }
 
-private fun <T> JsonReader.items(decode: JsonReader.() -> T): List<T> = tuple {
-    buildList { while (hasNext()) add(decode()) }
+private fun <T> JsonReader.items(budget: BackupModelBudget, decode: JsonReader.() -> T): List<T> = tuple {
+    buildList {
+        while (hasNext()) {
+            budget.consume()
+            add(decode())
+        }
+    }
+}
+
+internal class BackupModelBudget {
+    private var remaining = BoardBackupCodec.MAX_MODEL_ITEMS
+
+    fun consume(count: Int = 1) {
+        require(count >= 0)
+        if (count > remaining) throw BackupLimitExceededException("Too many backup items")
+        remaining -= count
+    }
+
+    /** Count a saved board before adding it to the export list. */
+    fun consumeBoard(board: BackupBoard) {
+        consume()
+        val snapshot = board.snapshot
+        listOf(snapshot.texts.size, snapshot.shapes.size, snapshot.arrows.size,
+            snapshot.ink.size, snapshot.images.size).forEach { consume(it) }
+        snapshot.ink.forEach { group ->
+            consume(group.strokes.size)
+            group.strokes.forEach { consume(it.points.size) }
+        }
+    }
+}
+
+/** Preflight before allocating any validation maps or writing the archive. */
+private fun requireBackupModelBudget(boards: List<BackupBoard>) {
+    val budget = BackupModelBudget()
+    boards.forEach(budget::consumeBoard)
 }
 
 private fun JsonReader.string(): String {
@@ -206,6 +240,7 @@ private fun JsonReader.integer(): Int {
 
 internal fun validateBackupBoards(boards: List<BackupBoard>) {
     require(boards.isNotEmpty()) { "No boards in backup" }
+    requireBackupModelBudget(boards)
     val dimensions = mutableMapOf<String, Pair<Int, Int>>()
     boards.forEach { board ->
         validateSnapshot(board.snapshot)
