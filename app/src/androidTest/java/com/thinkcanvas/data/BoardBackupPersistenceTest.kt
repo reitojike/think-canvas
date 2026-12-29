@@ -65,7 +65,8 @@ class BoardBackupPersistenceTest {
         val second = dao.createBoardWithSnapshot("synthetic B", BoardSnapshot())
         val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
         val store = CanvasStore({ _, _ -> error("Not used") }, images,
-            ImageImportCheckpoint(File(folder, "checkpoint")), dao, preferences, folder)
+            ImageImportCheckpoint(File(folder, "checkpoint")), dao, preferences,
+            CanvasStoreDirectories(backup = folder))
         try {
             val selected = ByteArrayOutputStream()
             store.exportBackup(setOf(first.id)) { selected }

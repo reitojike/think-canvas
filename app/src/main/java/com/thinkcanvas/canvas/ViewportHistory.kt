@@ -53,6 +53,11 @@ class ViewportHistory(private val capacity: Int = 80) {
         return ViewportFocus(x, y, view.scale).takeIf { it.valid() }
     }
 
+    fun worldSize(): Pair<Float, Float>? {
+        val view = focus() ?: return null
+        return width / view.scale to height / view.scale
+    }
+
     fun record(origin: ViewportFocus?, group: Any? = null): Boolean {
         val current = focus() ?: return false
         if (origin == null || !origin.valid()) return false

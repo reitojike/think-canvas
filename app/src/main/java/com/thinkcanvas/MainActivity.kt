@@ -3,6 +3,7 @@ package com.thinkcanvas
 import android.graphics.Bitmap
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -44,6 +45,7 @@ import com.thinkcanvas.data.StoredBoard
 import com.thinkcanvas.data.BoardRow
 import com.thinkcanvas.data.ShareImportReceiptRow
 import com.thinkcanvas.canvas.WorldPoint
+import com.thinkcanvas.share.IncomingShare
 import com.thinkcanvas.share.ShareImportDialog
 import com.thinkcanvas.share.ShareImportPhase
 import com.thinkcanvas.share.ShareImportViewModel
@@ -83,15 +85,28 @@ class MainActivity : ComponentActivity() {
         sharedPlainText(intent.action, intent.type, intent.extras?.get(Intent.EXTRA_TEXT))
     } catch (_: RuntimeException) { null }
 
+    @Suppress("DEPRECATION")
+    private fun incomingImage(intent: Intent): Uri? = try {
+        if (intent.action != Intent.ACTION_SEND ||
+            intent.type !in setOf("image/jpeg", "image/png", "image/webp")) null
+        else (intent.extras?.get(Intent.EXTRA_STREAM) as? Uri)?.takeIf { uri ->
+            uri.scheme == "content" && (intent.clipData?.let {
+                it.itemCount == 1 && (it.getItemAt(0).uri == null || it.getItemAt(0).uri == uri)
+            } ?: true)
+        }
+    } catch (_: RuntimeException) { null }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Admission uses this delivery directly; the original task launch Intent stays unchanged.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (intent.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         val text = incomingText(intent)
+        val image = incomingImage(intent)
         val message = when {
-            text == null -> getString(R.string.share_import_unsupported)
-            !shareImports.receive(text) -> getString(R.string.share_import_busy)
+            text == null && image == null -> getString(R.string.share_import_unsupported)
+            !(if (text != null) shareImports.receive(text) else shareImports.receive(checkNotNull(image))) ->
+                getString(R.string.share_import_busy)
             else -> getString(R.string.share_import_received)
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -142,9 +157,11 @@ class MainActivity : ComponentActivity() {
         fileImageRequestId = savedInstanceState?.getString("fileImageRequestId")
         val imageResources = com.thinkcanvas.image.ImageResources.get(store)
         val initialShareAttempt = intent.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
-        val initialText = if (!restoringTask) incomingText(intent) else null
+        val initialShare = if (restoringTask) null else (
+            incomingText(intent)?.let { IncomingShare.Text(it) }
+                ?: incomingImage(intent)?.let { IncomingShare.Image(it) })
         shareImports.initialize(File(filesDir, "share-import"), restoringTask,
-            savedInstanceState?.getString("shareTaskToken"), initialText)
+            savedInstanceState?.getString("shareTaskToken"), initialShare, store)
         val boardListActions = ViewModelProvider(this)[BoardListActionViewModel::class.java]
         val boardBackup = ViewModelProvider(this)[BoardBackupViewModel::class.java]
         val page = mutableStateOf<Page>(Page.Loading)
@@ -166,7 +183,7 @@ class MainActivity : ComponentActivity() {
         fun notice(message: String) = Toast.makeText(this@MainActivity, message,
             Toast.LENGTH_SHORT).show()
 
-        if (!restoringTask && initialShareAttempt && initialText == null)
+        if (!restoringTask && initialShareAttempt && initialShare == null)
             notice(getString(R.string.share_import_unsupported))
 
         val shareResult = registerForActivityResult(
@@ -491,17 +508,22 @@ class MainActivity : ComponentActivity() {
                                 val stored = store.open(destination)
                                 if (stored == null) shareImports.missingDestination() else openBoard(stored)
                             } else if (baseImportReady()) {
-                                val focus = boardSessions.viewportHistoryFor(shown.id, shown.state.snapshot()).focus()
-                                    ?: return@LaunchedEffect
-                                shareImports.accept(WorldPoint(focus.centerX, focus.centerY))
+                                val history = boardSessions.viewportHistoryFor(shown.id, shown.state.snapshot())
+                                val focus = history.focus() ?: return@LaunchedEffect
+                                shareImports.accept(WorldPoint(focus.centerX, focus.centerY), history.worldSize())
                             }
                         }
                         ShareImportPhase.ACCEPTED -> {
                             val shown = page.value as? Page.Board ?: return@LaunchedEffect
                             if (shown.id != request.destinationId) return@LaunchedEffect
-                            val acknowledgement = boardSessions.requestShareImport(shown.id, shown.state.snapshot(),
-                                ShareImportReceiptRow(request.requestId, shown.id, request.elementId), request.element(),
-                                restoreUncertain = importState.restoredUncertain) ?: return@LaunchedEffect
+                            val receipt = ShareImportReceiptRow(request.requestId, shown.id, request.elementId)
+                            val image = request.imageElement
+                            val acknowledgement = if (image != null)
+                                boardSessions.requestImageImport(shown.id, shown.state.snapshot(), receipt, image,
+                                    restoreUncertain = importState.restoredUncertain)
+                            else boardSessions.requestShareImport(shown.id, shown.state.snapshot(), receipt,
+                                request.element(), restoreUncertain = importState.restoredUncertain)
+                            if (acknowledgement == null) return@LaunchedEffect
                             shareImports.observeSave(acknowledgement,
                                 boardSessions.saveStateFor(shown.id, shown.state.snapshot()))
                         }
@@ -704,6 +726,7 @@ class MainActivity : ComponentActivity() {
                 val noOtherDialog = !guide.state.visible && errorMessage.value == null && shareDialog.value == null
                 if (noOtherDialog && !imageState.blocksCanvas && backupState == BoardBackupState.Idle) {
                     ShareImportDialog(importState, importBoards.value,
+                    imageResources = imageResources,
                     destinationName = importBoards.value.firstOrNull { it.id == importState.request?.destinationId }?.name,
                     destinationReady = baseImportReady(),
                     onPick = { if (shareImports.state.phase == ShareImportPhase.PICKER &&
@@ -715,7 +738,11 @@ class MainActivity : ComponentActivity() {
                             boardListActions.state.value == BoardListActionState.Idle && !transientPending.value)
                             boardListActions.start(BoardListAction.Create)
                     },
-                    onConfirm = { if (baseImportReady()) shareImports.confirm() },
+                    onConfirm = {
+                        if (shareImports.state.request == importState.request &&
+                            shareImports.state.phase == ShareImportPhase.PREVIEW &&
+                            baseImportReady()) shareImports.confirm()
+                    },
                     onCancel = { shareImports.cancel() },
                     onRetry = {
                         val request = shareImports.state.request

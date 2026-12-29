@@ -208,6 +208,12 @@
     <string name="share_import_busy">先の共有を完了してから、もう一度共有してください</string>
     <string name="share_import_received">共有を受け取りました。現在の操作が終わると確認できます</string>
     <string name="share_import_pick_title">取り込み先を選択</string>
+    <string name="share_image_import_title">共有画像</string>
+    <string name="share_image_preview_description">共有画像のプレビュー</string>
+    <string name="share_image_preview_loading">画像を準備しています</string>
+    <string name="share_image_preview_failed">画像を表示できません。キャンセルして画像を選び直してください。</string>
+    <string name="share_image_imported">画像を取り込みました</string>
+    <string name="share_image_invalid">対応する静止画像ではないか、画像が大きすぎるため取り込めませんでした</string>
     <string name="share_import_title">共有テキスト</string>
     <string name="share_import_no_boards">ボードがありません</string>
     <string name="share_import_destination">取り込み先: %1$s</string>

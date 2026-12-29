@@ -14,6 +14,7 @@ import com.thinkcanvas.canvas.ArrowEnd
 import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.share.executeShareOperation
 import com.thinkcanvas.share.ShareImportCheckpoint
+import com.thinkcanvas.share.ShareImportRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -41,13 +42,15 @@ class ImageAssetReader internal constructor(private val decodeOperation: (String
 
 data class StoredBoard(val details: BoardRow, val snapshot: BoardSnapshot)
 
+internal data class CanvasStoreDirectories(val backup: File? = null, val shareCheckpoint: File? = null)
+
 class CanvasStore internal constructor(
     private val openFileDescriptor: (Uri, CancellationSignal) -> ParcelFileDescriptor?,
     private val imageAssets: ImageAssetStore,
     private val imageCheckpoint: ImageImportCheckpoint,
     private val dao: CanvasDao,
     private val preferences: SharedPreferences,
-    private val backupDirectory: File? = null,
+    private val directories: CanvasStoreDirectories = CanvasStoreDirectories(),
 ) {
     private constructor(context: Context) : this(
         openFileDescriptor = { uri, cancellation ->
@@ -57,7 +60,7 @@ class CanvasStore internal constructor(
         imageCheckpoint = ImageImportCheckpoint(File(context.filesDir, "image-import")),
         dao = CanvasDatabase.open(context).canvasDao(),
         preferences = context.getSharedPreferences("thinkcanvas.settings", Context.MODE_PRIVATE),
-        backupDirectory = context.cacheDir,
+        directories = CanvasStoreDirectories(context.cacheDir, File(context.filesDir, "share-import")),
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -66,7 +69,7 @@ class CanvasStore internal constructor(
     init { scope.launch {
         runCatching {
             imageAssets.sweepStaging()
-            backupDirectory?.listFiles()?.filter { it.isFile && it.name.startsWith("board-backup-") &&
+            directories.backup?.listFiles()?.filter { it.isFile && it.name.startsWith("board-backup-") &&
                 it.name.endsWith(".zip") }?.forEach { it.delete() }
             collectImages()
         }
@@ -81,7 +84,10 @@ class CanvasStore internal constructor(
 
     private suspend fun collectImages() {
         // Cleanup cannot turn an otherwise durable board save into Failed.
-        runCatching { imageAssets.collect(dao.allImageAssetIds().toSet(), imageCheckpoint.retainedAssetIds()) }
+        runCatching {
+            val shareRoots = directories.shareCheckpoint?.let { ShareImportCheckpoint.retainedAssetIds(it) }.orEmpty()
+            imageAssets.collect(dao.allImageAssetIds().toSet(), imageCheckpoint.retainedAssetIds() + shareRoots)
+        }
     }
 
     private fun pinImages(assets: Set<String>) = imageAssets.pin(assets) { submit { collectImages() } }
@@ -199,7 +205,31 @@ class CanvasStore internal constructor(
         submit { dao.shareReceipt(requestId) }.await()
 
     /** Auxiliary task cleanup uses the existing IO actor and never alters board content. */
-    fun clearShareCheckpoint(record: ShareImportCheckpoint): Deferred<Unit> = submit { record.write(null) }
+    suspend fun prepareShareTask(record: ShareImportCheckpoint, restore: Boolean): ShareImportRequest? = submit {
+        try {
+            if (restore) record.read()?.also { validateShareImage(it) }
+            else {
+                record.write(null)
+                record.discardOtherTasks()
+                null
+            }
+        } finally { collectImages() }
+    }.await()
+
+    suspend fun writeShareCheckpoint(record: ShareImportCheckpoint, request: ShareImportRequest?) = submit {
+        try {
+            request?.let { validateShareImage(it) }
+            record.write(request)
+        } finally { collectImages() }
+    }.await()
+
+    fun clearShareCheckpoint(record: ShareImportCheckpoint): Deferred<Unit> = submit {
+        try { record.write(null) } finally { collectImages() }
+    }
+
+    private fun validateShareImage(request: ShareImportRequest) {
+        request.image?.let { check(imageAssets.describe(it.assetId) == it) }
+    }
 
     suspend fun boardsWithContent(): List<StoredBoard> = submit {
         val boards = dao.boards()
@@ -231,7 +261,7 @@ class CanvasStore internal constructor(
                 add(item)
             }
         }
-        val archive = File.createTempFile("board-backup-", ".zip", backupDirectory)
+        val archive = File.createTempFile("board-backup-", ".zip", directories.backup)
         try {
             archive.outputStream().use { output ->
                 BoardBackupCodec.write(output, backup, imageAssets::openOriginal)
@@ -246,7 +276,7 @@ class CanvasStore internal constructor(
     /** Images are validated before a single transaction publishes all remapped boards. */
     suspend fun importBackup(openInput: () -> InputStream?): Int = submit {
         val assets = mutableMapOf<String, ImageAsset>()
-        val archive = File.createTempFile("board-backup-", ".zip", backupDirectory)
+        val archive = File.createTempFile("board-backup-", ".zip", directories.backup)
         try {
             requireNotNull(openInput()).use { input -> BoardBackupCodec.stage(input, archive) }
             val boards = BoardBackupCodec.read(archive) { oldId, bytes ->
