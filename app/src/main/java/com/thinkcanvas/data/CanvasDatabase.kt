@@ -280,6 +280,11 @@ interface CanvasDao {
         return row
     }
 
+    /** All imported boards commit together; any row failure rolls back every new board. */
+    @Transaction
+    suspend fun createBoardsWithSnapshots(boards: List<Pair<String, BoardSnapshot>>): List<BoardRow> =
+        boards.map { (name, snapshot) -> createBoardWithSnapshot(name, snapshot) }
+
     @Transaction
     suspend fun replaceAll(
         boardId: Long,

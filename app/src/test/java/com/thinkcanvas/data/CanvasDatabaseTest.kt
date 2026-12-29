@@ -58,6 +58,28 @@ class CanvasDatabaseTest {
         file.delete()
     } }
 
+    @Test fun multipleImportedBoardsRollbackTogetherOnSecondInsertFailure() { runBlocking {
+        val file = Files.createTempFile("think-canvas-backup-rollback-", ".db").toFile()
+        file.delete()
+        fun open() = Room.databaseBuilder<CanvasDatabase>(file.absolutePath)
+            .setDriver(BundledSQLiteDriver()).build()
+        open().also { database -> database.canvasDao().putBoard(BoardRow()); database.close() }
+        BundledSQLiteDriver().open(file.absolutePath).use { raw ->
+            raw.execSQL("CREATE TRIGGER fail_second BEFORE INSERT ON boards WHEN NEW.name='FAIL' " +
+                "BEGIN SELECT RAISE(ABORT, 'forced'); END")
+        }
+        val db = open()
+        try {
+            val dao = db.canvasDao()
+            val original = dao.boards()
+            assertTrue(runCatching { dao.createBoardsWithSnapshots(listOf(
+                "first" to BoardSnapshot(texts = listOf(TextElement(text = "Synthetic", x = 1f, y = 2f))),
+                "FAIL" to BoardSnapshot())) }.isFailure)
+            assertEquals(original, dao.boards())
+            assertTrue(dao.allTexts().isEmpty())
+        } finally { db.close(); file.delete() }
+    } }
+
     @Test fun duplicateReopenAndDeletePreserveTheOtherBoardsImmutableAssetReference() { runBlocking {
         val file = Files.createTempFile("think-canvas-image-copy-", ".db").toFile()
         file.delete()

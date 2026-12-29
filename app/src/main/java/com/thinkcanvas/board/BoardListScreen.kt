@@ -15,9 +15,13 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -28,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -142,6 +147,9 @@ fun BoardListScreen(
     onDelete: (Long) -> Unit,
     onShare: (Long) -> Unit,
     onHelp: () -> Unit,
+    onBackupExport: (Set<Long>?) -> Unit,
+    onBackupImport: () -> Unit,
+    backupBusy: Boolean = false,
     externalInteractionBlocked: () -> Boolean = { false },
     onImportReadiness: ((Boolean, () -> Boolean) -> Unit)? = null,
     imageResources: com.thinkcanvas.image.ImageResources? = null,
@@ -153,6 +161,8 @@ fun BoardListScreen(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var pendingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var backupDialog by rememberSaveable { mutableStateOf(false) }
+    var backupIds by rememberSaveable { mutableStateOf(longArrayOf()) }
     val host = remember { SnackbarHostState() }
     val message = stringResource(R.string.board_deleted)
     val undo = stringResource(R.string.board_delete_undo)
@@ -173,7 +183,7 @@ fun BoardListScreen(
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
     fun importReady(): Boolean = pendingId == null && selectedId == null && !renaming && deleteId == null &&
-        imeInsets.getBottom(density) == 0
+        !backupDialog && imeInsets.getBottom(density) == 0
     if (onImportReadiness != null) {
         val latestReadiness = rememberUpdatedState(onImportReadiness)
         val readyForImport = importReady()
@@ -189,14 +199,26 @@ fun BoardListScreen(
                     modifier = Modifier.weight(1f))
                 if (available.isNotEmpty() && !searchOpen) {
                     val searchOpenDescription = stringResource(R.string.board_list_search_open)
-                    TextButton(onClick = { searchOpen = true }, modifier = Modifier.height(44.dp)
-                        .semantics { contentDescription = searchOpenDescription }) {
+                    TextButton(enabled = !backupBusy, onClick = { if (!backupBusy) searchOpen = true },
+                        modifier = Modifier.height(44.dp).semantics { contentDescription = searchOpenDescription }) {
                         Text(stringResource(R.string.board_list_search), color = muted, fontSize = 13.sp)
                     }
                 }
-                TextButton(enabled = pendingId == null, onClick = onHelp, modifier = Modifier.height(44.dp)) {
+                TextButton(enabled = pendingId == null && !backupBusy, onClick = onHelp,
+                    modifier = Modifier.height(44.dp)) {
                     Text(stringResource(R.string.board_list_help), color = muted, fontSize = 13.sp)
                 }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End) {
+                if (backupBusy) Text(stringResource(R.string.board_backup_running), color = muted,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                else TextButton(enabled = !blocked(), onClick = {
+                    if (!blocked()) {
+                        backupIds = longArrayOf()
+                        backupDialog = true
+                    }
+                }) { Text(stringResource(R.string.board_backup_title), color = ink) }
             }
             if (available.isNotEmpty() && searchOpen) BoardSearchField(searchQuery, visibleBoards.size,
                 onQueryChange = { searchQuery = it },
@@ -303,6 +325,67 @@ fun BoardListScreen(
                 }
             }
         }
+    }
+
+    if (backupDialog) {
+        val listDescription = stringResource(R.string.board_backup_selection)
+        val selectedBoards = available.filter { it.details.id in backupIds }
+        AlertDialog(onDismissRequest = { backupDialog = false },
+            title = { Text(stringResource(R.string.board_backup_title)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 320.dp).semantics { contentDescription = listDescription }) {
+                    item { Text(stringResource(R.string.board_backup_description)) }
+                    if (available.isNotEmpty()) {
+                        item {
+                            TextButton(enabled = !blocked(), onClick = {
+                                if (!blocked()) {
+                                    backupDialog = false
+                                    onBackupExport(null)
+                                }
+                            }) { Text(stringResource(R.string.board_backup_export_all)) }
+                        }
+                    }
+                    item {
+                        TextButton(enabled = !blocked(), onClick = {
+                            if (!blocked()) {
+                                backupDialog = false
+                                onBackupImport()
+                            }
+                        }) { Text(stringResource(R.string.board_backup_import)) }
+                    }
+                    items(available, key = { it.details.id }) { board ->
+                        val id = board.details.id
+                        val checked = id in backupIds
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                            value = checked, role = Role.Checkbox, enabled = !blocked(),
+                            onValueChange = { checkedNow ->
+                                backupIds = if (checkedNow) backupIds + id
+                                else backupIds.filterNot { it == id }.toLongArray()
+                            }),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked, onCheckedChange = null,
+                                modifier = Modifier.padding(end = 12.dp))
+                            Column(Modifier.padding(vertical = 6.dp)) {
+                                Text(displayName(board.details.name))
+                                Text(editedDate(board.details.updatedAt), fontSize = 12.sp, color = muted)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = selectedBoards.isNotEmpty() && !blocked(), onClick = {
+                    if (!blocked()) {
+                        backupDialog = false
+                        onBackupExport(selectedBoards.map { it.details.id }.toSet())
+                    }
+                }) { Text(stringResource(R.string.board_backup_export_selected)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { backupDialog = false }) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            })
     }
 
     val deleting = boards.firstOrNull { it.details.id == deleteId }

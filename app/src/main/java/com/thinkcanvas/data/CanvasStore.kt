@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import com.thinkcanvas.board.duplicated
+import com.thinkcanvas.backup.BackupBoard
+import com.thinkcanvas.backup.BackupModelBudget
+import com.thinkcanvas.backup.BoardBackupCodec
 import com.thinkcanvas.canvas.ArrowEnd
 import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.share.executeShareOperation
@@ -21,10 +24,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import com.thinkcanvas.image.ImageAsset
 import com.thinkcanvas.image.ImageAssetStore
 import com.thinkcanvas.image.ImageImportCheckpoint
 import com.thinkcanvas.image.ImageImportRequest
@@ -42,6 +47,7 @@ class CanvasStore internal constructor(
     private val imageCheckpoint: ImageImportCheckpoint,
     private val dao: CanvasDao,
     private val preferences: SharedPreferences,
+    private val backupDirectory: File? = null,
 ) {
     private constructor(context: Context) : this(
         openFileDescriptor = { uri, cancellation ->
@@ -51,13 +57,19 @@ class CanvasStore internal constructor(
         imageCheckpoint = ImageImportCheckpoint(File(context.filesDir, "image-import")),
         dao = CanvasDatabase.open(context).canvasDao(),
         preferences = context.getSharedPreferences("thinkcanvas.settings", Context.MODE_PRIVATE),
+        backupDirectory = context.cacheDir,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val operations = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     init { scope.launch {
-        runCatching { imageAssets.sweepStaging(); collectImages() }
+        runCatching {
+            imageAssets.sweepStaging()
+            backupDirectory?.listFiles()?.filter { it.isFile && it.name.startsWith("board-backup-") &&
+                it.name.endsWith(".zip") }?.forEach { it.delete() }
+            collectImages()
+        }
         for (operation in operations) operation()
     } }
 
@@ -204,6 +216,58 @@ class CanvasStore internal constructor(
                 ink = InkStrokeRow.toElements(ink[board.id].orEmpty()),
                 images = images[board.id].orEmpty().map { it.toModel() },
             ))
+        }
+    }.await()
+
+    /** Read and archive only committed content on the same actor as board writes and image collection. */
+    suspend fun exportBackup(boardIds: Set<Long>?, openOutput: () -> OutputStream?) = submit {
+        val boards = dao.boards().filter { boardIds == null || it.id in boardIds }
+        require(boards.isNotEmpty() && (boardIds == null || boards.size == boardIds.size))
+        val budget = BackupModelBudget()
+        val backup = buildList {
+            boards.forEach { board ->
+                val item = BackupBoard(board.name, read(board).snapshot)
+                budget.consumeBoard(item)
+                add(item)
+            }
+        }
+        val archive = File.createTempFile("board-backup-", ".zip", backupDirectory)
+        try {
+            archive.outputStream().use { output ->
+                BoardBackupCodec.write(output, backup, imageAssets::openOriginal)
+            }
+            requireNotNull(openOutput()).use { output ->
+                archive.inputStream().use { it.copyTo(output) }
+            }
+        } finally { archive.delete() }
+        Unit
+    }.await()
+
+    /** Images are validated before a single transaction publishes all remapped boards. */
+    suspend fun importBackup(openInput: () -> InputStream?): Int = submit {
+        val assets = mutableMapOf<String, ImageAsset>()
+        val archive = File.createTempFile("board-backup-", ".zip", backupDirectory)
+        try {
+            requireNotNull(openInput()).use { input -> BoardBackupCodec.stage(input, archive) }
+            val boards = BoardBackupCodec.read(archive) { oldId, bytes ->
+                assets[oldId] = imageAssets.import(bytes, UUID.randomUUID().toString())
+            }
+            val prepared = boards.map { board ->
+                val snapshot = board.snapshot.duplicated()
+                val remapped = snapshot.copy(images = snapshot.images.map { image ->
+                    val asset = assets.getValue(image.assetId)
+                    require(asset.intrinsicWidth == image.intrinsicWidth &&
+                        asset.intrinsicHeight == image.intrinsicHeight)
+                    image.copy(assetId = asset.assetId)
+                })
+                validateSnapshot(remapped)
+                board.name to remapped
+            }
+            dao.createBoardsWithSnapshots(prepared).size
+        } finally {
+            archive.delete()
+            // Serialized collector removes imported assets on validation/DB rollback; committed references survive.
+            collectImages()
         }
     }.await()
 
