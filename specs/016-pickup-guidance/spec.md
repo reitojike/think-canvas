@@ -64,7 +64,7 @@
 ### Functional Requirements
 
 - **FR-001**: 要素の成立時にpickupとrelease/dragの結果を案内する。標準timeout/touchSlopとLongPress一回を維持する。polite live regionで通知するのはpickupの提示だけとする。
-- **FR-002**: imageを含む既存element familyのtemporary pickup表示を揃え、通常/selected描画を維持する。画像はmoving IDsでtintとsolid枠、通常selection semantics/resize handle/asset lifecycleを維持する。
+- **FR-002**: imageを含む既存element familyのtemporary pickup表示を揃え、通常/selected描画を維持する。画像はmoving IDsでtintとsolid枠、通常selection semantics/resize handle/asset lifecycleを維持。
 - **FR-003**: blank、集合移動、選択追加、明示grip/handle、stylus/ink、TalkBackの意味を有限に分ける。
 - **FR-004**: cueはheld中保持し、slop admission、release、取消、Back、admissionで消す。既存owner/generation guardを維持する。
 - **FR-005**: Board/Room/save/Undo/geometry、pan/pinch/条件付きfling、画像resource寿命、menu機能を変更しない。
