@@ -27,6 +27,7 @@
     <string name="move_right">右に移動</string>
     <string name="move_element">要素を移動</string>
     <string name="tool_open">図形ツールを開く</string>
+    <string name="tool_palette_close">図形ツールを閉じる</string>
     <string name="tool_close">ツールを閉じる</string>
     <string name="tool_lasso">まとめて選ぶ</string>
     <string name="tool_region">囲み</string>

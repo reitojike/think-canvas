@@ -67,12 +67,15 @@ fun SpatialToolPalette(enabled: Boolean, onSelect: (SpatialTool) -> Unit,
 }
 
 @Composable
-fun SpatialToolLauncher(tool: SpatialTool, enabled: Boolean, onExpand: () -> Unit,
+fun SpatialToolLauncher(tool: SpatialTool, expanded: Boolean, enabled: Boolean, onExpand: () -> Unit,
                         modifier: Modifier = Modifier) {
     Box(modifier) {
         ToolButton(if (tool == SpatialTool.NONE) "+" else tool.icon,
-            if (tool == SpatialTool.NONE) stringResource(R.string.tool_open)
-            else "${stringResource(tool.labelRes)}${stringResource(R.string.tool_close)}", enabled,
+            when {
+                tool != SpatialTool.NONE -> "${stringResource(tool.labelRes)}${stringResource(R.string.tool_close)}"
+                expanded -> stringResource(R.string.tool_palette_close)
+                else -> stringResource(R.string.tool_open)
+            }, enabled,
             dark = true, onClick = onExpand)
     }
 }
