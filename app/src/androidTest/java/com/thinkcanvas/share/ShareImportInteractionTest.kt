@@ -157,6 +157,7 @@ class ShareImportInteractionTest {
                            launchIntent: Intent? = null, initialized: Boolean = true,
                            block: Harness.() -> Unit) {
         runBlocking { CanvasStore.get(context).boards() } // Drain prior store commands before seeding.
+        com.thinkcanvas.data.resetFixtureViewports(context)
         val database = CanvasDatabase.open(context)
         runBlocking {
             val dao = database.canvasDao()

@@ -330,6 +330,32 @@ class SemanticNavigationTest {
             actionable.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK })
     }
 
+    // The count and search-button accessibility nodes are published independently.
+    private fun awaitSearchNavigationActionable(prefix: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var diagnostic = ""
+        try {
+            composeRule.waitUntil(timeoutMillis = 4_000) {
+                val composeNodes = composeRule.onAllNodes(
+                    hasContentDescription(prefix, substring = true) and hasClickAction(),
+                ).fetchSemanticsNodes()
+                val composeEnabled = composeNodes.size == 1 &&
+                    SemanticsProperties.Disabled !in composeNodes.single().config
+                instrumentation.waitForIdleSync()
+                var node = findA11y(instrumentation.uiAutomation.rootInActiveWindow, prefix, false)
+                while (node != null && !node.isClickable) node = node.parent
+                val enabled = node?.isEnabled == true
+                val visible = node?.isVisibleToUser == true
+                val click = node?.actionList?.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } == true
+                diagnostic = "composeCount=${composeNodes.size}, composeEnabled=$composeEnabled, " +
+                    "platformClickable=${node != null}, enabled=$enabled, visible=$visible, actionClick=$click"
+                composeEnabled && enabled && visible && click
+            }
+        } catch (cause: ComposeTimeoutException) {
+            throw AssertionError("$prefix did not become actionable: $diagnostic", cause)
+        }
+    }
+
     // Layer B: run the app's accessibility OnClick semantics action; the platform tree checks the result.
     private fun activateViaSemantics(prefix: String) {
         composeRule.onNode(hasContentDescription(prefix, substring = true) and hasClickAction())
@@ -394,16 +420,16 @@ class SemanticNavigationTest {
             replaceSearchTextViaSemantics("Idea")
             awaitA11y("1件目、全2件")
             awaitDescription("Idea note", substring = true) // 遠景で隠れる本文も検索中は見える
-            assertA11yActionable("次の検索結果")
+            awaitSearchNavigationActionable("次の検索結果")
             activateViaSemantics("次の検索結果")
             awaitA11y("2件目、全2件")
-            assertA11yActionable("前の検索結果")
+            awaitSearchNavigationActionable("前の検索結果")
             activateViaSemantics("前の検索結果")
             awaitA11y("1件目、全2件")
-            assertA11yActionable("次の検索結果")
+            awaitSearchNavigationActionable("次の検索結果")
             activateViaSemantics("次の検索結果")
             awaitA11y("2件目、全2件")
-            assertA11yActionable("次の検索結果")
+            awaitSearchNavigationActionable("次の検索結果")
             activateViaSemantics("次の検索結果")
             awaitA11y("1件目、全2件")
             awaitA11y("倍率を切り替える、80%  近")

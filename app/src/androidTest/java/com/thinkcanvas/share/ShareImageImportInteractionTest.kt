@@ -154,6 +154,7 @@ class ShareImageImportInteractionTest {
     private fun withBoards(launchIntent: Intent = Intent(context, MainActivity::class.java),
                            block: Harness.() -> Unit) {
         runBlocking { CanvasStore.get(context).boards() }
+        com.thinkcanvas.data.resetFixtureViewports(context)
         val database = CanvasDatabase.open(context)
         try {
             runBlocking {

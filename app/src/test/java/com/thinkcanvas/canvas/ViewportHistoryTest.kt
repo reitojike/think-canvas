@@ -28,6 +28,33 @@ class ViewportHistoryTest {
         assertFalse(history.canForward)
     }
 
+    @Test fun savedFocusRestoresOnlyAfterMeasurementAndDoesNotRestoreHistory() {
+        val history = ViewportHistory()
+        val saved = ViewportFocus(-450f, 900f, 2f)
+        assertFalse(history.initializeFocus(saved))
+        history.resize(800f, 500f)
+        assertTrue(history.initializeFocus(saved))
+        assertFocus(saved, history.focus()!!)
+        assertFalse(history.canBack)
+        assertFalse(history.canForward)
+        history.resize(400f, 200f)
+        assertFocus(saved, history.focus()!!)
+        history.initializeFocus(ViewportFocus(0f, 0f, 1f))
+        assertFocus(saved, history.focus()!!)
+    }
+
+    @Test fun invalidSavedFocusNeverInitializesTheCamera() {
+        val history = ViewportHistory()
+        history.resize(400f, 200f)
+        listOf(ViewportFocus(Float.NaN, 0f, 1f), ViewportFocus(0f, Float.POSITIVE_INFINITY, 1f),
+            ViewportFocus(0f, 0f, .1f), ViewportFocus(Float.MAX_VALUE, 0f, 3f)).forEach {
+            assertFalse(history.initializeFocus(it))
+            assertNull(history.focus())
+        }
+        history.initialize(Viewport())
+        assertTrue(history.initialized)
+    }
+
     @Test fun backAndForwardRestoreWorldFocusAndScaleWithoutSelfRecording() {
         val history = measuredHistory()
         val first = history.focus()!!

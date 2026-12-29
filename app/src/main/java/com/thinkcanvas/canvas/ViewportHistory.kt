@@ -46,6 +46,13 @@ class ViewportHistory(private val capacity: Int = 80) {
         initialized = true
     }
 
+    /** Restore only the last camera, after measurement, without adding a history entry. */
+    fun initializeFocus(focus: ViewportFocus): Boolean {
+        if (!focus.valid()) return false
+        initialize(camera(focus))
+        return initialized
+    }
+
     fun focus(): ViewportFocus? {
         if (!initialized || width <= 0f || height <= 0f || !valid(viewportState.value)) return null
         val view = viewportState.value

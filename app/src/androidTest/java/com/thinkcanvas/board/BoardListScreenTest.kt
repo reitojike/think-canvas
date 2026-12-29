@@ -129,6 +129,7 @@ class BoardListScreenTest {
 
     private fun seed(boards: List<BoardRow>, shapes: List<SpatialElementRow> = emptyList()) = runBlocking {
         val database = CanvasDatabase.open(context)
+        com.thinkcanvas.data.resetFixtureViewports(context)
         val dao = database.canvasDao()
         dao.boards().forEach { dao.deleteBoard(it.id) }
         boards.forEach { dao.putBoard(it) }

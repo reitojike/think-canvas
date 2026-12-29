@@ -24,6 +24,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -695,6 +696,8 @@ class MainActivity : ComponentActivity() {
                             boardName = current.name.ifBlank { stringResource(R.string.board_name) },
                             editorSession = boardSessions.textEditorFor(current.id, current.state.snapshot()),
                             viewportHistory = boardSessions.viewportHistoryFor(current.id, current.state.snapshot()),
+                            initialViewport = remember(current.id) { store.viewportPreferences.read(current.id) },
+                            onSaveViewport = { focus -> store.viewportPreferences.write(current.id, focus) },
                             imageResources = imageResources,
                             externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
                                 draftOfferBlocksCanvas() || (page.value as? Page.Board)?.id != current.id },

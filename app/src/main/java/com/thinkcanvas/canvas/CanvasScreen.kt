@@ -169,6 +169,8 @@ fun CanvasScreen(
     onImportReadiness: ((Boolean, () -> Boolean) -> Unit)? = null,
     onAddImage: ((com.thinkcanvas.image.ImagePickerSource, WorldPoint, Float, Float) -> Unit)? = null,
     imageResources: com.thinkcanvas.image.ImageResources? = null,
+    initialViewport: ViewportFocus? = null,
+    onSaveViewport: ((ViewportFocus) -> Unit)? = null,
 ) {
     val navigation = viewportHistory ?: remember(board) { ViewportHistory() }
     var viewport by navigation.viewportState
@@ -337,39 +339,45 @@ fun CanvasScreen(
             stopViewportAnimation(record = animationBoundary.fling)
         }
     }
+    fun fitAllContent(): Viewport {
+        var fitted = snapshot.fittedViewport(canvasSize.width.toFloat(), canvasSize.height.toFloat())
+        for (pass in 0 until 8) {
+            val approximateProjection = snapshot.semanticProjection(fitted.scale, bodyDp,
+                pixelsPerDp = density.density, titleDp = titleDp)
+            val visibleShapes = snapshot.shapes.filter { approximateProjection.titleBoundary(it.id) }
+            val textSizes = snapshot.texts.associate { element ->
+                element.id to measureTextExtent(element, fitted.scale, emptySet(), visibleShapes)
+            }
+            val resolvedTextBounds = textSizes.mapNotNull { (id, extent) ->
+                val text = snapshot.texts.first { it.id == id }
+                id to WorldBounds(text.x, text.y, text.x + extent.width, text.y + extent.height)
+            }.toMap()
+            val geometry = snapshot.resolveRenderedGeometry(resolvedTextBounds,
+                fitted.scale, density.density)
+            val displayProjection = snapshot.semanticProjection(fitted.scale, bodyDp,
+                pixelsPerDp = density.density, titleDp = titleDp,
+                resolvedRenderedBounds = geometry.boundsById)
+            val visibleLabels = measuredRegionLabelSizes.filterKeys { id ->
+                displayProjection.visible(id) && !displayProjection.farLikeRegion(id)
+            }
+            val next = snapshot.fittedViewport(canvasSize.width.toFloat(), canvasSize.height.toFloat(),
+                visibleLabels, textSizes, maximumScale = fitted.scale, renderedGeometry = geometry)
+            val settled = next.scale >= fitted.scale - .001f
+            fitted = next
+            if (settled) break
+        }
+        return fitted
+    }
     LaunchedEffect(board, canvasSize, density, canvasTextStyle) {
         stopViewportAnimation(record = animationBoundary.fling)
         navigation.resize(canvasSize.width.toFloat(), canvasSize.height.toFloat(), density.density)
         if (!navigation.initialized && canvasSize.width > 0 && canvasSize.height > 0) {
-            var fitted = snapshot.fittedViewport(canvasSize.width.toFloat(), canvasSize.height.toFloat())
-            for (pass in 0 until 8) {
-                val approximateProjection = snapshot.semanticProjection(fitted.scale, bodyDp,
-                    pixelsPerDp = density.density, titleDp = titleDp)
-                val visibleShapes = snapshot.shapes.filter { approximateProjection.titleBoundary(it.id) }
-                val textSizes = snapshot.texts.associate { element ->
-                    element.id to measureTextExtent(element, fitted.scale, emptySet(), visibleShapes)
-                }
-                val resolvedTextBounds = textSizes.mapNotNull { (id, extent) ->
-                    val text = snapshot.texts.first { it.id == id }
-                    id to WorldBounds(text.x, text.y, text.x + extent.width, text.y + extent.height)
-                }.toMap()
-                val geometry = snapshot.resolveRenderedGeometry(resolvedTextBounds,
-                    fitted.scale, density.density)
-                val displayProjection = snapshot.semanticProjection(fitted.scale, bodyDp,
-                    pixelsPerDp = density.density, titleDp = titleDp,
-                    resolvedRenderedBounds = geometry.boundsById)
-                val visibleLabels = measuredRegionLabelSizes.filterKeys { id ->
-                    displayProjection.visible(id) && !displayProjection.farLikeRegion(id)
-                }
-                val next = snapshot.fittedViewport(canvasSize.width.toFloat(), canvasSize.height.toFloat(),
-                    visibleLabels, textSizes, maximumScale = fitted.scale, renderedGeometry = geometry)
-                val settled = next.scale >= fitted.scale - .001f
-                fitted = next
-                if (settled) break
-            }
-            navigation.initialize(fitted)
+            if (initialViewport == null || !navigation.initializeFocus(initialViewport))
+                navigation.initialize(fitAllContent())
         }
     }
+    if (onSaveViewport != null) PersistViewport(navigation,
+        { manualGestureActive || viewportAnimating }, onSaveViewport)
     val resolvedTextBounds = measuredTextExtents.mapNotNull { (id, extent) ->
         val text = snapshot.texts.firstOrNull { it.id == id } ?: return@mapNotNull null
         id to WorldBounds(text.x, text.y, text.x + extent.width, text.y + extent.height)
@@ -408,6 +416,8 @@ fun CanvasScreen(
 
     fun baseNavigationAllowed(): Boolean = neutralNavigationAllowed() && !toolsExpanded
     fun indicatorsAllowed(): Boolean = !latestExternalBlock.value() && baseNavigationAllowed()
+    fun fitAllAllowed(): Boolean = animationBoundary.active && navigation.initialized &&
+        !latestExternalBlock.value() && neutralNavigationAllowed()
     fun viewHistoryAllowed(): Boolean = !latestExternalBlock.value() && neutralNavigationAllowed() &&
         (navigation.canBack || navigation.canForward)
     fun importReady(): Boolean = baseNavigationAllowed() && !searchOpen && !manualGestureActive &&
@@ -448,7 +458,7 @@ fun CanvasScreen(
     val indicatorGap = with(density) { 8.dp.toPx() }
     val topChromeKeys = setOf("board", "search", "searchButton", "guidance", "shareSelection")
     val viewControlsVisible = viewHistoryAllowed()
-    val bottomChromeKeys = setOf("history", "zoom", "tools", "toolPalette", "viewportHistory")
+    val bottomChromeKeys = setOf("history", "zoom", "fitAll", "tools", "toolPalette", "viewportHistory")
     val indicatorChrome = chromeBounds.filterKeys {
         !it.startsWith("indicator:") && (it != "viewportHistory" || viewControlsVisible)
     }
@@ -2577,10 +2587,19 @@ fun CanvasScreen(
                     onBack = { restoreView(forward = false) }, onForward = { restoreView(forward = true) },
                     onBounds = { chromeBounds["viewportHistory"] = canvasBounds(it) })
             } }, zoom = {
-                CanvasZoomControl(zoomText, !saveBlocked(), onClick = {
-                    if (!saveBlocked() && canvasSize != IntSize.Zero) animateViewport(viewport.cycleZoom(bodyDp,
-                        canvasSize.width.toFloat(), canvasSize.height.toFloat()))
-                }, onBounds = { chromeBounds["zoom"] = canvasBounds(it) })
+                DisposableEffect(Unit) { onDispose { chromeBounds.remove("fitAll") } }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CanvasFitControl(fitAllAllowed(), onClick = {
+                        if (fitAllAllowed() && canvasSize != IntSize.Zero && board.snapshot() == snapshot) {
+                            invalidatePointerContinuation()
+                            animateViewport(fitAllContent())
+                        }
+                    }, onBounds = { chromeBounds["fitAll"] = canvasBounds(it) })
+                    CanvasZoomControl(zoomText, !saveBlocked(), onClick = {
+                        if (!saveBlocked() && canvasSize != IntSize.Zero) animateViewport(viewport.cycleZoom(bodyDp,
+                            canvasSize.width.toFloat(), canvasSize.height.toFloat()))
+                    }, onBounds = { chromeBounds["zoom"] = canvasBounds(it) })
+                }
             })
 
             val message = if (inkTool != null) resources.getString(R.string.canvas_ink_hint) else pickupHint ?: guidance ?: when (tool) {

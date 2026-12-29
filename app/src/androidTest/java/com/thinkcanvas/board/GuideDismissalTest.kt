@@ -45,6 +45,7 @@ class GuideDismissalTest {
     private val preferences get() = context.getSharedPreferences("thinkcanvas.settings", Context.MODE_PRIVATE)
 
     private fun seed(openBoard: Boolean = true) = runBlocking {
+        com.thinkcanvas.data.resetFixtureViewports(context)
         val database = CanvasDatabase.open(context)
         try {
             val dao = database.canvasDao()

@@ -68,13 +68,13 @@
 ### Functional Requirements
 
 - **FR-001**: 視点履歴はworld-space focusと倍率をauthorityとし、編集履歴と独立したboardごとのback/forwardを提供する。
-- **FR-002**: finite navigation familyは検索focus、囲みfit、段階切替、blank double tap、indicator、完了pan/pinch、編集変更表示の自動focus/fitとする。初期fit・animation frame・move auto-pan・取消gestureは除外する。
+- **FR-002**: finite navigation familyは検索focus、囲みfit、全体fit、段階切替、blank double tap、indicator、完了pan/pinch、編集変更表示の自動focus/fitとする。初期fit・animation frame・move auto-pan・取消gestureは除外する。
 - **FR-003**: back/forwardは直前/次の視点を復元する。新navigationで視点forwardだけ破棄し、restore自身はentryを追加しない。
 - **FR-004**: ほぼ同じ視点を重複記録せず、検索連続入力をまとめ、履歴を有限に保つ。
 - **FR-005**: 視点操作は内容、world配置、選択、検索query、編集Undo/Redo、保存要求を変更しない。
 - **FR-006**: 編集Undo/Redoは既存の一回の内容変更/保存単位を維持する。変更対象が画面内ならcameraを維持し、画面外/確認不能なら対象へfocusする。複数対象は変更範囲へfitし、消える対象は変更前位置を使う。
 - **FR-007**: FR-006の自動移動は視点履歴だけに1回記録する。視点backによって内容を再適用/再取消しない。
-- **FR-008**: boardのsession内で視点と履歴を保持し、Activity再生成/size-density変化では同じworld focus・倍率を復元する。process終了後のstack永続化はしない。IME表示・非表示とeditor entry/exitだけではworld focus・倍率を変えず、入力欄を見せる一時的な表示補助をcameraや視点履歴へ残さない。終了後は同じsizeで固定要素のscreen位置へ戻り、5回の反復でもずれを累積しない（Issue #104）。
+- **FR-008**: boardのsession内で視点と履歴を保持し、Activity再生成/size-density変化では同じworld focus・倍率を復元する。process終了後のstack永続化はしない。最後のworld focusと倍率だけはボードごとに端末内へ保存し、再起動後のボード表示で復元する（無効・未保存なら初回fit）。操作完了後のdebounce、ボード離脱、onStopで保存し、内容・最終編集日時・編集履歴・バックアップには含めない。「全体へフィット」は同じ初回fit計算へ移動し、通常の視点移動として記録する。IME表示・非表示とeditor entry/exitだけではworld focus・倍率を変えず、入力欄を見せる一時的な表示補助をcameraや視点履歴へ残さない。終了後は同じsizeで固定要素のscreen位置へ戻り、5回の反復でもずれを累積しない（Issue #104）。
 - **FR-009**: 視点controlは倍率付近に独立したconditional操作として提供する。履歴がない間は非表示、利用不能方向はdisabled、名称/action/semanticsは編集Undo/Redoと区別する。既存system Backを維持する。視点controlの有無とtool paletteの展開/終了で、tool launcher・視点control・倍率の画面位置を変えない（Issue #107）。
 - **FR-010**: 保存Running/Failed/pending acknowledgement、editor/IME/modal/tool/preview中は視点controlを抑止し、live guardで同一UI turnのstale actionも拒否する。次の独立gestureやhidden hitの寿命を守る。ここでのtoolは作成tool/inkの選択中を指し、tool paletteの展開だけでは視点controlを抑止しない。画面外indicatorの展開中抑止（Spec009）は維持する（Issue #107）。
 
@@ -104,7 +104,7 @@
 | family | 境界 |
 | --- | --- |
 | 検索入力auto-focus | 連続入力group、完了/次操作の到達点 |
-| 検索前次/囲みfit/cycle/double tap/indicator | animation一回 |
+| 検索前次/囲みfit/全体fit/cycle/double tap/indicator | animation一回 |
 | manual pan/pinch | 初manual更新→正常完了一回。速いpanの継続はSpec015に従い停止時に一回 |
 | 編集Undo/Redo表示 | 差分表示animation一回 |
 | view back/forward | stack移動、自己記録なし |
