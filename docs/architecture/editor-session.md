@@ -10,7 +10,7 @@ Back・囲み名・IMEは[通常キャンバスへの復帰](../../specs/007-neu
 [BoardSessionViewModel](../../app/src/main/java/com/thinkcanvas/BoardSessionViewModel.kt) はboardIdごとの
 SessionにBoardState、saveState、TextEditorSession、ViewportHistoryを持ちます。
 `textEditorFor`は既存sessionのeditorを返します。同じprocess内のActivity再生成を越えて保持しますが、
-未確定draftをRoomへ永続化したり、process終了後に復元する契約ではありません。
+未確定draftをRoomへ永続化しません。OSによるprocess終了の場合に限り、下記のtask-bound退避から明示復元します。
 `discard(boardId)`はそのsessionを除きます。
 
 [TextEditorSession](../../app/src/main/java/com/thinkcanvas/canvas/TextEditorSession.kt) はテキスト、
@@ -26,6 +26,20 @@ SessionにBoardState、saveState、TextEditorSession、ViewportHistoryを持ち�
 - `pendingNewElementId: String?`: 新規確定済み要素の ack 待ち中の二重表示を防ぐ。
 
 遷移: Idle→Editing→cancel なら Idle（snapshot/history 不変）。Editing→Done または外側確定なら既存 validation/create/edit→Saving→対象 ack 成功で Idle。外側で最新 text が exact empty の新規 draft だけは無保存破棄→Idle。validation が変更を拒否した場合は既存 Done と同じ無変更終了。Saving→Failed→Retry→対象 ack 成功で Idle。Running/Failed/pending ack は外側 finalization と cancel を拒否し、既存 retry だけを利用する。同じ process の Activity recreation では3つとも維持する。ボード session の discard で破棄する。
+
+## process 終了時の書きかけ
+
+[DraftRecoveryViewModel](../../app/src/main/java/com/thinkcanvas/DraftRecoveryViewModel.kt) は、
+既存の BoardSession の未確定テキストだけを観測し、変更から400ms後に task ごとの非公開ファイルを
+Android AtomicFile で置き換えます。background 移行時は debounce を省略します。saved-instance state
+は task token・ボードID・sessionId の参照だけを保存し、本文を Binder の Bundle に載せません。
+同一 process の再生成では既存の editor が authority であり、二重に復元しません。
+OS 復元の参照と退避本体の一致を検査し、同一ボードかつ未変更の元要素（新規の場合は対象なし）の
+確認でのみ復元候補を出します。明示復元で書きかけが画面外の場合は表示領域だけを移動し、視点履歴を追加しません。
+編集再開によって BoardSnapshot・Room・Undo/Redo を変更しません。
+確定要求済みの draft は復元候補に含めず、既存の pending acknowledgement と retry の責務は変更しません。
+明示終了時は退避を破棄し、新規 task では以前の task の退避を再利用しません。
+保存処理の途中で OS が process を終了した場合やクラッシュ・force-stop は復元の保証対象外です。
 
 ## primary actionと選択
 

@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private var navigationTargetIsList = false
     private lateinit var shareImports: ShareImportViewModel
     private lateinit var activeBoardSessions: BoardSessionViewModel
+    private lateinit var draftRecovery: DraftRecoveryViewModel
     private lateinit var imageImports: com.thinkcanvas.image.ImageImportViewModel
     private var photoImageRequestId: String? = null
     private var fileImageRequestId: String? = null
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (isFinishing && ::draftRecovery.isInitialized) draftRecovery.finishTask()
         if (isFinishing && ::shareImports.isInitialized && ::activeBoardSessions.isInitialized) {
             val request = shareImports.state.request
             if (request?.accepted == true)
@@ -126,7 +128,16 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onStop() {
+        if (::draftRecovery.isInitialized) draftRecovery.flush()
+        super.onStop()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
+        if (::draftRecovery.isInitialized) {
+            draftRecovery.flush()
+            outState.putBundle("draftRecovery", draftRecovery.reference()?.toBundle())
+        }
         outState.putBoolean("navigationTargetIsList", navigationTargetIsList)
         if (::shareImports.isInitialized) outState.putString("shareTaskToken", shareImports.taskToken)
         if (::imageImports.isInitialized) outState.putString("imageTaskToken", imageImports.taskToken)
@@ -146,6 +157,9 @@ class MainActivity : ComponentActivity() {
         val store = CanvasStore.get(this)
         val boardSessions = ViewModelProvider(this)[BoardSessionViewModel::class.java]
         activeBoardSessions = boardSessions
+        draftRecovery = ViewModelProvider(this)[DraftRecoveryViewModel::class.java]
+        draftRecovery.initialize(File(noBackupFilesDir, "editor-draft"),
+            DraftRecoveryReference.from(savedInstanceState?.getBundle("draftRecovery")), boardSessions)
         boardSessions.setSaveOperation { boardId, snapshot -> store.save(boardId, snapshot) }
         boardSessions.setShareSaveOperation { boardId, snapshot, receipt -> store.saveShare(boardId, snapshot, receipt) }
         boardSessions.setImageRootsOperation(store::setSessionImageRoots)
@@ -292,8 +306,10 @@ class MainActivity : ComponentActivity() {
             navigationTargetIsList = false
             page.value = Page.Board(stored.details.id, stored.details.name,
                 boardSessions.stateFor(stored.details.id, stored.snapshot))
-            if (shareImports.state.request == null &&
-                imageImports.state.phase == com.thinkcanvas.image.ImageImportPhase.IDLE &&
+            draftRecovery.validateBoard(stored.details.id)
+            val noImport = shareImports.state.request == null &&
+                imageImports.state.phase == com.thinkcanvas.image.ImageImportPhase.IDLE
+            if (draftRecovery.pendingFor(stored.details.id) == null && noImport &&
                 store.shouldShowGuide(stored.details.id, stored.snapshot)) guide.show()
         }
 
@@ -385,7 +401,12 @@ class MainActivity : ComponentActivity() {
             val backupState = boardBackup.state
             val importState = shareImports.state
             val imageState = imageImports.state
+            fun draftOffer() = (page.value as? Page.Board)?.let { draftRecovery.pendingFor(it.id) }
+            fun draftOfferBlocksCanvas() = draftOffer() != null &&
+                !shareImports.state.blocksCanvas && !imageImports.state.blocksCanvas
+            val recoveryOffer = draftOffer()
             fun baseImportReady(ignoreImage: Boolean = false): Boolean {
+                if (draftOfferBlocksCanvas()) return false
                 if (!ignoreImage && imageImports.state.blocksCanvas) return false
                 val dialogVisible = guide.state.visible || errorMessage.value != null || shareDialog.value != null
                 if (dialogVisible || transientPending.value || shareBusy.value) return false
@@ -399,7 +420,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(imageState.phase, imageState.request?.requestId, imageState.launchNeeded,
                 page.value, canvasReady.value, canvasOwnerId.value, transientPending.value,
                 guide.state.visible, errorMessage.value, shareDialog.value, shareBusy.value,
-                listActionState, backupState) {
+                listActionState, backupState, recoveryOffer) {
                 val request = imageImports.state.request ?: return@LaunchedEffect
                 try {
                     when (imageImports.state.phase) {
@@ -451,13 +472,16 @@ class MainActivity : ComponentActivity() {
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { imageImports.fail(request.requestId) }
             }
+            LaunchedEffect(draftRecovery.noticeMessageRes) {
+                draftRecovery.noticeMessageRes?.let { notice(getString(it)); draftRecovery.consumeNotice() }
+            }
             LaunchedEffect(shareImports.noticeMessageRes) {
                 shareImports.noticeMessageRes?.let { notice(getString(it)); shareImports.consumeNotice() }
             }
             LaunchedEffect(importState.phase, importState.request?.requestId,
                 importState.request?.destinationId, importState.writing, imageState.phase, imageState.hidden, page.value,
                 canvasReady.value, canvasOwnerId.value, listReady.value, transientPending.value, guide.state.visible,
-                errorMessage.value, shareDialog.value, shareBusy.value, listActionState, backupState) {
+                errorMessage.value, shareDialog.value, shareBusy.value, listActionState, backupState, recoveryOffer) {
                 val request = shareImports.state.request ?: return@LaunchedEffect
                 if (shareImports.state.writing) return@LaunchedEffect
                 try {
@@ -568,8 +592,12 @@ class MainActivity : ComponentActivity() {
                                     navigationTargetIsList = true
                                     guide.dismiss()
                                     page.value = Page.List
-                                    if (current.action is BoardListAction.Delete)
+                                    if (current.action is BoardListAction.Delete) {
                                         boardSessions.discard(current.action.boardId)
+                                        draftRecovery.pendingFor(current.action.boardId)?.let {
+                                            draftRecovery.resolve(it, restore = false)
+                                        }
+                                    }
                                     boardListActions.consume(current)
                                 }
                             }
@@ -672,7 +700,7 @@ class MainActivity : ComponentActivity() {
                             onSaveViewport = { focus -> store.viewportPreferences.write(current.id, focus) },
                             imageResources = imageResources,
                             externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
-                                (page.value as? Page.Board)?.id != current.id },
+                                draftOfferBlocksCanvas() || (page.value as? Page.Board)?.id != current.id },
                             onAddImage = { source, center, width, height ->
                                 if (imageImports.state.phase == com.thinkcanvas.image.ImageImportPhase.FAILED)
                                     imageImports.showFailure()
@@ -727,7 +755,23 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { TextButton(onClick = { imageImports.hideFailure() }) { Text(stringResource(R.string.dialog_close)) } })
                 }
                 val noOtherDialog = !guide.state.visible && errorMessage.value == null && shareDialog.value == null
-                if (noOtherDialog && !imageState.blocksCanvas && backupState == BoardBackupState.Idle) {
+                val recoveryReady = !transientPending.value && listActionState == BoardListActionState.Idle &&
+                    backupState == BoardBackupState.Idle
+                val canShowRecovery = noOtherDialog && recoveryReady
+                if (canShowRecovery && recoveryOffer != null && draftOfferBlocksCanvas()) {
+                    DraftRecoveryDialog(
+                        onRestore = {
+                            if (draftOffer() == recoveryOffer && draftOfferBlocksCanvas())
+                                draftRecovery.resolve(recoveryOffer, restore = true)
+                        },
+                        onDiscard = {
+                            if (draftOffer() == recoveryOffer && draftOfferBlocksCanvas())
+                                draftRecovery.resolve(recoveryOffer, restore = false)
+                        },
+                    )
+                }
+                val canShowShare = noOtherDialog && !imageState.blocksCanvas && backupState == BoardBackupState.Idle
+                if (canShowShare && !draftOfferBlocksCanvas()) {
                     ShareImportDialog(importState, importBoards.value,
                     imageResources = imageResources,
                     destinationName = importBoards.value.firstOrNull { it.id == importState.request?.destinationId }?.name,
@@ -794,6 +838,7 @@ class MainActivity : ComponentActivity() {
             performTransient {
                 try {
                     shareImports.awaitInitialized()
+                    draftRecovery.awaitInitialized()
                     if (navigationTargetIsList) showList(preserveGuide = true)
                     else {
                         val restored = if (shareImports.state.request != null || initialShareAttempt)
