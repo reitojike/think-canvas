@@ -501,6 +501,7 @@ class ConditionalChromeLifecycleTest {
 
             val collapsedPen = waitForActionable(instrumentation, "ペン")
             clickNode(instrumentation, collapsedPen, "ペン")
+            waitForGone(instrumentation, "図形ツールを閉じる")
             waitForGone(instrumentation, "図形ツールを開く")
             draw(instrumentation, collapsedCenter.first, collapsedCenter.second)
             awaitInkCount(database, initialInkCount + 1)
@@ -513,6 +514,7 @@ class ConditionalChromeLifecycleTest {
             val expandedTool = waitForAnyActionable(instrumentation, listOf("ペン", "マーカー"))
             val expandedCenter = center(bounds(expandedTool))
             clickNode(instrumentation, expandedTool, requireNotNull(expandedTool.contentDescription).toString())
+            waitForGone(instrumentation, "図形ツールを閉じる")
             waitForGone(instrumentation, "図形ツールを開く")
             draw(instrumentation, expandedCenter.first, expandedCenter.second)
             awaitInkCount(database, initialInkCount + 2)
@@ -524,6 +526,7 @@ class ConditionalChromeLifecycleTest {
             clickNode(instrumentation, finalLauncher, "図形ツールを開く")
             val finalPen = waitForAnyActionable(instrumentation, listOf("ペン", "マーカー"))
             clickNode(instrumentation, finalPen, requireNotNull(finalPen.contentDescription).toString())
+            waitForGone(instrumentation, "図形ツールを閉じる")
             waitForGone(instrumentation, "図形ツールを開く")
             clickActionable(instrumentation, "やめる")
             assertNotNull("ink mode 終了後に actionable launcher が再表示される",
@@ -558,7 +561,7 @@ class ConditionalChromeLifecycleTest {
         val before = board.snapshot()
         val viewBefore = navigation.viewportState.value
         val launcher = "図形ツールを開く"
-        val anchor = bounds(waitForActionable(instrumentation, launcher))
+        val anchor = bounds(waitForActionable(instrumentation, "図形ツールを閉じる"))
         val blank = paletteCanvasPoint(instrumentation, activity)
         val configuration = composeRule.onNodeWithContentDescription("キャンバス").fetchSemanticsNode().layoutInfo.viewConfiguration
         val region = center(bounds(waitForActionable(instrumentation, "囲み: Cluster")))
@@ -964,7 +967,7 @@ class ConditionalChromeLifecycleTest {
         val beforeNextCanvas = canvasForNextTap.fetchSemanticsNode()
         val nextRoot = checkNotNull(beforeNextCanvas.root)
         // The neutral launcher exists only for tool NONE with inkTool null; do not reset either mode.
-        val neutralLauncher = composeRule.onNode(hasContentDescription("図形ツールを開く") and hasClickAction())
+        val neutralLauncher = composeRule.onNode(hasContentDescription("図形ツールを閉じる") and hasClickAction())
             .fetchSemanticsNode()
         assertTrue("next operation is in the neutral tool/ink mode", neutralLauncher.root === nextRoot)
         assertTrue("neutral launcher is enabled", SemanticsProperties.Disabled !in neutralLauncher.config)
@@ -1080,7 +1083,7 @@ class ConditionalChromeLifecycleTest {
         assertEquals("blank proof retains the model snapshot", nextSnapshot, board.snapshot())
         assertEquals("blank proof retains the settled viewport", nextView, navigation.viewportState.value)
         assertTrue("neutral launcher remains in the current root before DOWN",
-            composeRule.onNode(hasContentDescription("図形ツールを開く") and hasClickAction())
+            composeRule.onNode(hasContentDescription("図形ツールを閉じる") and hasClickAction())
                 .fetchSemanticsNode().root === nextRoot)
         assertEquals("next tap waits for completed saves", BoardSaveState.Idle, nextSaveState.value)
         assertNull(editor.pendingDraftAcknowledgement.value)
@@ -1204,7 +1207,7 @@ class ConditionalChromeLifecycleTest {
     @Test
     fun paletteNativeControlsAndDismissedBoundsRemainActionable() = withPaletteBoard { instrumentation, _, _, sessions ->
         val launcher = "図形ツールを開く"
-        val anchor = bounds(waitForActionable(instrumentation, launcher))
+        val anchor = bounds(waitForActionable(instrumentation, "図形ツールを閉じる"))
         val formerPen = center(bounds(waitForActionable(instrumentation, "ペン")))
         nativeGesture(instrumentation, listOf(center(anchor)))
         assertPaletteClosed(instrumentation)
@@ -1215,6 +1218,7 @@ class ConditionalChromeLifecycleTest {
         nativeGesture(instrumentation, listOf(center(anchor)))
         assertPaletteOpen(instrumentation)
         nativeGesture(instrumentation, listOf(center(bounds(waitForActionable(instrumentation, "ペン")))))
+        waitForGone(instrumentation, "図形ツールを閉じる")
         waitForGone(instrumentation, launcher)
         clickActionable(instrumentation, "やめる")
         assertEquals(anchor, bounds(waitForActionable(instrumentation, launcher)))
@@ -1261,12 +1265,18 @@ class ConditionalChromeLifecycleTest {
         composeRule.onNodeWithContentDescription("ペン").assertExists()
         if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         assertNotNull(waitForActionable(instrumentation, "ペン"))
+        assertNotNull(waitForActionable(instrumentation, "図形ツールを閉じる"))
+        composeRule.onNodeWithContentDescription("図形ツールを開く").assertDoesNotExist()
+        assertNull(findExact(checkNotNull(instrumentation.uiAutomation.rootInActiveWindow), "図形ツールを開く"))
     }
 
     private fun assertPaletteClosed(instrumentation: android.app.Instrumentation) {
         composeRule.onNodeWithContentDescription("ペン").assertDoesNotExist()
         if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         waitForGone(instrumentation, "ペン")
+        assertNotNull(waitForActionable(instrumentation, "図形ツールを開く"))
+        composeRule.onNodeWithContentDescription("図形ツールを閉じる").assertDoesNotExist()
+        assertNull(findExact(checkNotNull(instrumentation.uiAutomation.rootInActiveWindow), "図形ツールを閉じる"))
     }
 
     private fun paletteSafeCanvas(instrumentation: android.app.Instrumentation, activity: MainActivity): Rect {
@@ -1350,7 +1360,8 @@ class ConditionalChromeLifecycleTest {
         val root = instrumentation.uiAutomation.rootInActiveWindow
         val labels = setOf("画像を追加", "ペン", "マーカー", "まとめて選ぶ", "囲み", "矢印", "丸", "四角")
         val rectangles = mutableListOf<Rect>()
-        if (findExact(root, "ペン") != null) {
+        val paletteOpen = findExact(root, "ペン") != null
+        if (paletteOpen) {
             val buttons = labels.map { bounds(waitForActionable(instrumentation, it)) }
             val seen = mutableSetOf<String>()
             fun collect(node: AccessibilityNodeInfo?) {
@@ -1367,7 +1378,8 @@ class ConditionalChromeLifecycleTest {
             envelope.inset(-padding, -padding)
             rectangles.clear(); rectangles += envelope
         }
-        rectangles += bounds(waitForActionable(instrumentation, "図形ツールを開く"))
+        rectangles += bounds(waitForActionable(instrumentation,
+            if (paletteOpen) "図形ツールを閉じる" else "図形ツールを開く"))
         rectangles += zoomBounds(instrumentation)
         for (label in listOf("前の視点へ戻る", "次の視点へ進む")) findExact(root, label)?.let { rectangles += bounds(it) }
         return rectangles
@@ -1650,9 +1662,11 @@ class ConditionalChromeLifecycleTest {
             findExact(instrumentation.uiAutomation.rootInActiveWindow, "前の視点へ戻る"))
         clickActionable(instrumentation, launcher)
         val formerPen = center(bounds(waitForActionable(instrumentation, "ペン")))
-        assertEquals("展開で launcher が動かない", anchor, bounds(waitForActionable(instrumentation, launcher)))
+        assertEquals("展開で launcher が動かない", anchor,
+            bounds(waitForActionable(instrumentation, "図形ツールを閉じる")))
+        assertPaletteOpen(instrumentation)
         assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-        waitForGone(instrumentation, "ペン")
+        assertPaletteClosed(instrumentation)
         assertEquals("Back で閉じた後も同じ launcher 位置", anchor,
             bounds(waitForActionable(instrumentation, launcher)))
 
@@ -1664,7 +1678,8 @@ class ConditionalChromeLifecycleTest {
         clickActionable(instrumentation, launcher)
         val tools = listOf("画像を追加", "ペン", "マーカー", "まとめて選ぶ", "囲み", "矢印", "丸", "四角")
             .map { bounds(waitForActionable(instrumentation, it)) }
-        assertEquals("展開中も launcher は同じ位置", anchor, bounds(waitForActionable(instrumentation, launcher)))
+        assertEquals("展開中も launcher は同じ位置", anchor,
+            bounds(waitForActionable(instrumentation, "図形ツールを閉じる")))
         assertEquals("palette 展開だけでは視点controlを隠さない", history,
             bounds(waitForActionable(instrumentation, "前の視点へ戻る")))
         val targets = tools + listOf(anchor, history, zoomBounds(instrumentation))
@@ -1682,8 +1697,8 @@ class ConditionalChromeLifecycleTest {
         if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         assertNotNull("palette 展開中の視点 back を受理する",
             waitForActionable(instrumentation, "次の視点へ進む"))
-        clickActionable(instrumentation, launcher)
-        waitForGone(instrumentation, "ペン")
+        clickActionable(instrumentation, "図形ツールを閉じる")
+        assertPaletteClosed(instrumentation)
         assertEquals("launcher で閉じた後も同じ位置", anchor, bounds(waitForActionable(instrumentation, launcher)))
     }
 
@@ -1764,6 +1779,9 @@ class ConditionalChromeLifecycleTest {
 
     private data class RefreshBounds(val before: Rect, val after: Rect)
 
+    private fun isPaletteLauncher(label: String): Boolean =
+        label == "図形ツールを開く" || label == "図形ツールを閉じる"
+
     // Layer A: exact description と同じ control の platform exposure / geometry を確認する。
     private fun assertPlatformControl(
         description: AccessibilityNodeInfo,
@@ -1773,7 +1791,7 @@ class ConditionalChromeLifecycleTest {
         checkExternalGeometry: Boolean = true,
     ): AccessibilityNodeInfo {
         // 一度とはこの Layer A 検証ごと。取得時と clickNode の直前で各々再検証する。
-        val descriptionRefreshBounds = if (label == "図形ツールを開く") {
+        val descriptionRefreshBounds = if (isPaletteLauncher(label)) {
             refreshLauncherInfo(description, label, "description", refresh, checkExternalGeometry)
         } else null
         assertEquals(label, description.contentDescription?.toString())
@@ -1786,7 +1804,7 @@ class ConditionalChromeLifecycleTest {
             parentHops++
         }
         val actionable = checkNotNull(node) { "$label に対応する clickable node がありません" }
-        val controlRefreshBounds = if (label == "図形ツールを開く" && actionable !== description) {
+        val controlRefreshBounds = if (isPaletteLauncher(label) && actionable !== description) {
             refreshLauncherInfo(actionable, label, "control", refresh, checkExternalGeometry)
         } else null
         assertTrue("$label の control は有効", actionable.isEnabled)
@@ -1830,8 +1848,9 @@ class ConditionalChromeLifecycleTest {
             try {
 
                 val matches = mutableListOf<AccessibilityNodeInfo>()
+                val launcherLabel = checkNotNull(externalDescription.contentDescription).toString()
                 fun visit(node: AccessibilityNodeInfo) {
-                    if (node.contentDescription?.toString() == "図形ツールを開く") matches += node
+                    if (node.contentDescription?.toString() == launcherLabel) matches += node
                     for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
                 }
                 visit(root)
@@ -1932,7 +1951,7 @@ class ConditionalChromeLifecycleTest {
         descriptionRefreshBounds: RefreshBounds? = null,
         controlRefreshBounds: RefreshBounds? = null,
     ) {
-        if (label == "図形ツールを開く" && descriptionBounds != controlBounds) {
+        if (isPaletteLauncher(label) && descriptionBounds != controlBounds) {
             // 既取得値だけを記録する。記録 failure は native oracle の failure を置き換えない。
             try {
                 val refreshRecord = if (descriptionRefreshBounds != null && controlRefreshBounds != null) {
@@ -1956,7 +1975,7 @@ class ConditionalChromeLifecycleTest {
         sharedDeadline: Long? = null,
         useAppProcessGeometry: Boolean = false,
     ): AccessibilityNodeInfo {
-        if (label == "図形ツールを開く" || label == "ペン") {
+        if (isPaletteLauncher(label) || label == "ペン") {
             // Geometry is asserted only after bounded platform idle and a fresh tree.
             val deadline = sharedDeadline ?: (SystemClock.uptimeMillis() + 4_000L)
             val automation = instrumentation.uiAutomation
@@ -2073,13 +2092,13 @@ class ConditionalChromeLifecycleTest {
                 }
         },
     ) {
-        val acceptanceDeadline = if (label == "図形ツールを開く") {
+        val acceptanceDeadline = if (isPaletteLauncher(label)) {
             deadline ?: (uptimeMillis() + 4_000L)
         } else null
         val actionable = assertPlatformControl(node, label, refresh, record,
             checkExternalGeometry = !useAppProcessGeometry)
         if (useAppProcessGeometry) {
-            check(label == "図形ツールを開く") { "App-process geometry is limited to the launcher" }
+            check(isPaletteLauncher(label)) { "App-process geometry is limited to the launcher" }
             if (geometryCheck != null) {
                 geometryCheck()
             } else if (Build.VERSION.SDK_INT >= 34) {

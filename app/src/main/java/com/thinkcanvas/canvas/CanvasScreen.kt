@@ -2557,7 +2557,7 @@ fun CanvasScreen(
                             }
                         })
                 }
-                SpatialToolLauncher(tool, !saveBlocked(), onExpand = {
+                SpatialToolLauncher(tool, expanded = toolsExpanded, enabled = !saveBlocked(), onExpand = {
                     if (!saveBlocked()) {
                         cancelBlankTap()
                         if (tool == SpatialTool.NONE) {

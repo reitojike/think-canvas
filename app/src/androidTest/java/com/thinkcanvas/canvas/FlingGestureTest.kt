@@ -326,7 +326,7 @@ class FlingGestureTest {
         advance(400L)
         assertEquals(stopped, camera())
         composeRule.onNodeWithContentDescription("四角").assertExists()
-        composeRule.onNodeWithContentDescription("図形ツールを開く").performClick()
+        composeRule.onNodeWithContentDescription("図形ツールを閉じる").performClick()
         advance(32L)
         pan()
         advance(80L)
