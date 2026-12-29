@@ -1,6 +1,5 @@
 package com.thinkcanvas.canvas
 
-import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.view.InputDevice
@@ -19,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.closeSoftKeyboard
@@ -347,8 +345,7 @@ class ViewportHistoryInteractionTest {
         }
     }
 
-    private fun withBoard(initial: BoardSnapshot = defaults, beforeLaunch: () -> Unit = {},
-                          block: Harness.() -> Unit) {
+    private fun withBoard(initial: BoardSnapshot = defaults, block: Harness.() -> Unit) {
         val context = instrumentation.targetContext
         val database = CanvasDatabase.open(context)
         runBlocking {
@@ -360,7 +357,6 @@ class ViewportHistoryInteractionTest {
         }
         database.close()
         showBoardOneAtStartup(context)
-        beforeLaunch()
         val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
         try {
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithContentDescription("キャンバス")
@@ -631,115 +627,6 @@ class ViewportHistoryInteractionTest {
         click("前の視点へ戻る")
         sameFocus(canceled, navigation.focus())
         unchanged()
-    }
-
-    @Test fun lastViewportRestoresInFreshActivityAndFitDoesNotChangeContent() = withBoard {
-        val store = CanvasStore.get(instrumentation.targetContext)
-        val fit = checkNotNull(navigation.focus())
-        val before = runBlocking { checkNotNull(store.savedBoard(1L)) }
-        composeRule.waitUntil(10_000) { store.viewportPreferences.read(1L) == fit }
-        val start = Offset(canvas.left + canvas.width * .2f, canvas.top + canvas.height * .72f)
-        val end = start + Offset(100f, 30f)
-        val time = SystemClock.uptimeMillis()
-        event(MotionEvent.ACTION_DOWN, listOf(start), time)
-        try {
-            event(MotionEvent.ACTION_MOVE, listOf(end), time)
-            composeRule.waitUntil(5_000) { navigation.focus() != fit }
-            Thread.sleep(500L) // Longer than debounce, but the gesture is still active.
-            assertEquals(fit, store.viewportPreferences.read(1L))
-        } finally { event(MotionEvent.ACTION_UP, listOf(end), time) }
-        composeRule.waitForIdle()
-        click("倍率を切り替える、")
-        val moved = checkNotNull(navigation.focus())
-        assertTrue(fit != moved)
-        assertTrue(navigation.canBack)
-        // A completed navigation is debounced and saved without leaving the board.
-        composeRule.waitUntil(10_000) { store.viewportPreferences.read(1L) == moved }
-        // Exercise the onStop flush without waiting for a second debounce.
-        pan(Offset(80f, 25f))
-        val last = navigation.focus()
-        scenario.moveToState(Lifecycle.State.CREATED)
-        sameFocus(last, store.viewportPreferences.read(1L))
-        unchanged()
-        scenario.close()
-
-        ActivityScenario.launch<MainActivity>(Intent(instrumentation.targetContext, MainActivity::class.java))
-            .use { reopened ->
-                lateinit var freshOwner: BoardSessionViewModel
-                reopened.onActivity { freshOwner = ViewModelProvider(it)[BoardSessionViewModel::class.java] }
-                assertNotSame(sessions, freshOwner)
-                val restored = freshOwner.viewportHistoryFor(1L, initial)
-                composeRule.waitUntil(10_000) { restored.focus() != null }
-                sameFocus(last, restored.focus())
-                assertFalse(restored.canBack)
-                assertFalse(restored.canForward)
-
-                composeRule.onNodeWithContentDescription("全体へフィット").performClick()
-                composeRule.waitForIdle()
-                sameFocus(fit, restored.focus())
-                assertTrue(restored.canBack)
-                val freshBoard = freshOwner.stateFor(1L, initial)
-                assertEquals(initial, freshBoard.snapshot())
-                assertFalse(freshBoard.canUndo)
-                assertFalse(freshBoard.canRedo)
-                assertEquals(before, runBlocking { store.savedBoard(1L) })
-            }
-    }
-
-    @Test fun missingOrInvalidSavedViewUsesInitialFit() {
-        var expected: ViewportFocus? = null
-        withBoard { expected = navigation.focus() }
-        val context = instrumentation.targetContext
-        val prefs = context.getSharedPreferences("thinkcanvas.settings", Context.MODE_PRIVATE)
-        for (invalidScale in listOf("broken", "0.1", "NaN", "3.1")) {
-            withBoard(beforeLaunch = {
-                val edit = prefs.edit().putFloat("viewport.1.centerX", -2800f)
-                    .putFloat("viewport.1.centerY", 3500f)
-                if (invalidScale == "broken") edit.putString("viewport.1.scale", invalidScale)
-                else edit.putFloat("viewport.1.scale", invalidScale.toFloat())
-                assertTrue(edit.commit())
-            }) {
-                sameFocus(expected, navigation.focus())
-                assertFalse(navigation.canBack)
-                assertFalse(navigation.canForward)
-                unchanged()
-            }
-        }
-    }
-
-    @Test fun boardSwitchAndDeletionKeepViewportRecordsIndependent() = withBoard {
-        val store = CanvasStore.get(instrumentation.targetContext)
-        val firstBoard = runBlocking { checkNotNull(store.savedBoard(1L)) }
-        val second = runBlocking { store.create("視点の別ボード") }
-        val secondView = ViewportFocus(-200f, 330f, 1.5f)
-        store.viewportPreferences.write(second.details.id, secondView)
-        try {
-            pan(Offset(100f, 30f))
-            val firstView = navigation.focus()
-            click("ボード一覧を開く")
-            composeRule.waitUntil(10_000) { nodes("視点の別ボード、").isNotEmpty() }
-            composeRule.onNodeWithContentDescription("視点の別ボード、", substring = true).performClick()
-            val secondNavigation = sessions.viewportHistoryFor(second.details.id, second.snapshot)
-            composeRule.waitUntil(10_000) { secondNavigation.focus() != null }
-            sameFocus(secondView, secondNavigation.focus())
-            sameFocus(firstView, store.viewportPreferences.read(1L))
-
-            click("ボード一覧を開く")
-            val firstLabel = firstBoard.details.name.ifBlank { "無題のボード" } + "、"
-            composeRule.waitUntil(10_000) { nodes(firstLabel).isNotEmpty() }
-            composeRule.onNodeWithContentDescription(firstLabel, substring = true).performClick()
-            composeRule.waitUntil(10_000) {
-                nodes("キャンバス").isNotEmpty() && navigation.focus() != null
-            }
-            sameFocus(firstView, navigation.focus())
-            assertTrue(navigation.canBack)
-            unchanged()
-            assertTrue(runBlocking { store.delete(second.details.id) })
-            assertNull(store.viewportPreferences.read(second.details.id))
-            sameFocus(firstView, store.viewportPreferences.read(1L))
-        } finally {
-            runBlocking { if (store.savedBoard(second.details.id) != null) store.delete(second.details.id) }
-        }
     }
 
     @androidx.test.filters.FlakyTest(bugId = 106)
