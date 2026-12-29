@@ -187,9 +187,9 @@ class ShareImportViewModel : ViewModel() {
             state = state.copy(phase = ShareImportPhase.PICKER)
     }
 
-    fun confirm(): Boolean {
-        if (state.phase != ShareImportPhase.PREVIEW || state.writing || state.request?.destinationId == null)
-            return false
+    fun confirm(expected: ShareImportRequest? = state.request): Boolean {
+        val ready = state.phase == ShareImportPhase.PREVIEW && !state.writing && state.request?.destinationId != null
+        if (!ready || state.request != expected) return false
         state = state.copy(phase = ShareImportPhase.OPENING)
         return true
     }

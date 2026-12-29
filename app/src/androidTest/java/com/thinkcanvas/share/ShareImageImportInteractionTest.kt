@@ -176,16 +176,17 @@ class ShareImageImportInteractionTest {
             assertTrue(imageRows().isEmpty()); assertTrue(imageRows(2).isEmpty())
             val request = checkNotNull(imports().state.request)
             assertTrue(file.delete()) // The private validated asset, not the temporary grant, must survive.
-            val oldConfirm = composeRule.onNodeWithText("取り込む")
-                .fetchSemanticsNode().config[SemanticsActions.OnClick]
+            val owner = imports()
+            // A detached Compose clickable cannot be invoked; exercise the same request guard as its UI callback.
+            fun staleConfirm() = scenario.onActivity { assertFalse(owner.confirm(request)) }
             composeRule.onNodeWithText("取り込み先を変更").performScrollTo().performClick()
             awaitPicker()
-            scenario.onActivity { oldConfirm.action?.invoke() }
+            staleConfirm()
             assertEquals(ShareImportPhase.PICKER, imports().state.phase)
             assertTrue(imageRows().isEmpty()); assertTrue(imageRows(2).isEmpty())
             composeRule.onNodeWithText("二つ目").performScrollTo().performClick()
             awaitImagePreview("二つ目")
-            scenario.onActivity { oldConfirm.action?.invoke() }
+            staleConfirm()
             assertEquals(ShareImportPhase.PREVIEW, imports().state.phase)
             assertEquals(2L, imports().state.request?.destinationId)
             assertTrue(imageRows().isEmpty()); assertTrue(imageRows(2).isEmpty())

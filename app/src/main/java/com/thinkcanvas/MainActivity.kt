@@ -738,11 +738,7 @@ class MainActivity : ComponentActivity() {
                             boardListActions.state.value == BoardListActionState.Idle && !transientPending.value)
                             boardListActions.start(BoardListAction.Create)
                     },
-                    onConfirm = {
-                        if (shareImports.state.request == importState.request &&
-                            shareImports.state.phase == ShareImportPhase.PREVIEW &&
-                            baseImportReady()) shareImports.confirm()
-                    },
+                    onConfirm = { if (baseImportReady()) shareImports.confirm(importState.request) },
                     onCancel = { shareImports.cancel() },
                     onRetry = {
                         val request = shareImports.state.request
