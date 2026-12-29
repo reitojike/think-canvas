@@ -4,7 +4,9 @@ import android.os.Bundle
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.thinkcanvas.canvas.ImageElement
 import com.thinkcanvas.canvas.WorldPoint
+import com.thinkcanvas.image.ImageAsset
 import com.thinkcanvas.test.PrSmoke
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -63,7 +65,7 @@ class ShareImportCheckpointTest {
 
         assertNull(ShareImportCheckpoint(directory, token).read())
         val terminalFile = File(directory, "$token.pending")
-        assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0), terminalFile.readBytes())
+        assertArrayEquals(byteArrayOf(0, 0, 0, 2, 0), terminalFile.readBytes())
     }
 
     @Test
@@ -197,6 +199,61 @@ class ShareImportCheckpointTest {
         assertEquals(current, ShareImportCheckpoint(directory, newToken).read())
         assertFalse(File(directory, "$oldToken.pending").exists())
         assertFalse(File(directory, "$oldToken.pending.new").exists())
+    }
+
+    @Test
+    fun legacyTextRecordSurvivesFormatUpgrade() = withTestDirectory { directory, tokens ->
+        val token = newToken(tokens)
+        val request = ShareImportRequest(text = "v1 日本語", destinationId = 7L, position = WorldPoint(-5f, 8f))
+        DataOutputStream(File(directory, "$token.pending").outputStream()).use { output ->
+            output.writeInt(1)
+            output.writeBoolean(true)
+            output.writeUTF(request.requestId)
+            output.writeUTF(request.elementId)
+            val bytes = request.text.toByteArray(Charsets.UTF_8)
+            output.writeInt(bytes.size)
+            output.write(bytes)
+            output.writeBoolean(true)
+            output.writeLong(7L)
+            output.writeBoolean(true)
+            output.writeFloat(-5f)
+            output.writeFloat(8f)
+        }
+        val checkpoint = ShareImportCheckpoint(directory, token)
+        assertEquals(request, checkpoint.read())
+        assertTrue(ShareImportCheckpoint.retainedAssetIds(directory).isEmpty())
+        checkpoint.write(request)
+        assertEquals(request, checkpoint.read())
+        assertEquals(2, File(directory, "$token.pending").readBytes()[3].toInt())
+    }
+
+    @Test
+    fun imageRecordRestoresPlacementAndRootsUntilTerminal() = withTestDirectory { directory, tokens ->
+        val token = newToken(tokens)
+        val asset = ImageAsset(UUID.randomUUID().toString(), 40, 20)
+        val checkpoint = ShareImportCheckpoint(directory, token)
+        val preview = ShareImportRequest(image = asset, destinationId = 42L)
+        checkpoint.write(preview)
+        assertFalse(checkpoint.read()!!.accepted)
+        assertEquals(setOf(asset.assetId), ShareImportCheckpoint.retainedAssetIds(directory))
+
+        val placed = ImageElement.placed(asset.assetId, 40, 20, WorldPoint(-10f, 20f), 300f, 200f, preview.elementId)
+        val accepted = preview.copy(imageElement = placed)
+        checkpoint.write(accepted)
+        val base = File(directory, "$token.pending")
+        assertTrue(base.renameTo(File(directory, "$token.pending.bak")))
+        // Simulate AtomicFile recovery after process death: the recoverable record must root the asset.
+        assertEquals(setOf(asset.assetId), ShareImportCheckpoint.retainedAssetIds(directory))
+        val restored = checkpoint.read()
+        assertEquals(accepted, restored)
+        assertTrue(restored!!.accepted)
+        assertNull(restored.position)
+        assertTrue(runCatching { restored.element() }.isFailure)
+        assertTrue(runCatching { accepted.copy(imageElement = placed.copy(id = UUID.randomUUID().toString())) }
+            .isFailure)
+        checkpoint.write(null)
+        assertNull(checkpoint.read())
+        assertTrue(ShareImportCheckpoint.retainedAssetIds(directory).isEmpty())
     }
 
     private fun whileNativeWriteIsOpen(directory: File, token: String, request: ShareImportRequest,

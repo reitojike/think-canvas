@@ -1,6 +1,6 @@
 # 共有・画像取り込みの詳細契約
 
-この文書は、共有テキスト取り込み（011）と画像要素・取り込み（013）の
+この文書は、共有テキスト・画像取り込み（011）と画像要素・取り込み（013）の
 data-model と実装上の詳細契約の正本です。利用者に見える操作の正本は
 [共有取り込み](../../specs/011-share-text/spec.md) と
 [画像要素](../../specs/013-image-element/spec.md) です。保存境界・schema・素材寿命の
@@ -8,11 +8,11 @@ data-model と実装上の詳細契約の正本です。利用者に見える操
 011/013 の data-model と contracts に残っていた現行の詳細契約は、この文書へ
 移しています。移行計画や実行済みテストの記録はここに置きません。
 
-## 共有テキスト取り込み（011）
+## 共有テキスト・画像取り込み（011）
 
 ### 要求と checkpoint
 
-- `ShareImportRequest`: requestId/elementId は生成 UUID、text は非 blank の原文、
+- `ShareImportRequest`: requestId/elementId は生成 UUID、text は非 blank の原文、画像共有は検証済みImageAssetと確定後のImageElement、
   destinationId は nullable、確定後 boardId は有効な Long、x/y は finite な world 座標。
   text と x/y は受信時に検査します。ID は受信時に生成し、確認時に固定します。
   外部 Intent の ID/token 指定は使いません。
@@ -66,9 +66,15 @@ restore では古い全 snapshot を適用しません。receipt がある再処
 最新 Room に固定 patch を一回だけ加え、
 要素 ID が既にあれば追加しません。receipt は要素の存在より優先します。
 
+### 画像共有の取り込み
+
+- 元URIは短命の権限で読むため受信時に既存Storeの検証付き素材化を開始する。受信中はDeferredとし、既存の編集・保存を中断しない。元URI・ファイル名・Bitmapはcheckpointへ記録しない。
+- share-import の typed version 2 record は検証済みassetIdとintrinsic寸法、受理後は同じ要素ID・配置も記録する。従来version 1 text recordも読める。Store actor上で書込み・回収を直列化し、一時leaseはcheckpointの永続rootが成立するまで保持する。
+- Preview/Picker では既存の256px画像資源を用いてサムネイルを表示し、確認前はボード内容・履歴の変更を行わない。受理時は現在の視点中心・world表示範囲から013のImageElement.placedを使い、BoardSessionのrequestImageImportと既存receipt transactionで1要素・1Undo・1saveとする。
+
 ### Share Target の外部契約
 
-- ACTION_SEND、MIME text/plain、EXTRA_TEXT の CharSequence 一件だけを受けます。
+- ACTION_SEND、MIME text/plain、EXTRA_TEXT の CharSequence 一件、または image/jpeg・image/png・image/webp の EXTRA_STREAM（単一content URI）を受けます。
   URL も普通の本文として扱います。不正型/blank/他 MIME/SEND_MULTIPLE は拒否し
   board は不変です。新 onNewIntent は新要求とし、同 task の onCreate は
   trusted checkpoint で復元します。本文をログに出力せず、外部 network への
@@ -128,7 +134,7 @@ restore では古い全 snapshot を適用しません。receipt がある再処
   全画像出力の寿命を保護し、finally/cancel で解除します。
 - owner 別保護 root は BoardSession の全現在/Undo/Redo snapshot で、
   onCleared/discard/session 追加/requestSave で同期更新します。
-- collector root は DB + owner root + lease + 有効な accepted checkpoint です。
+- collector root は DB + owner root + lease + 有効な image-import と share-import checkpoint です。share-import の画像は確認前から素材rootとし、保存・取消・task終了後の未参照素材のみ回収します。
   collector と file 変更は既存 Store actor、decode は pin された file の read-only IO です。
 - 同じ asset を使う複製は file を二重 copy せず、element と arrow target ID だけを再採番します。
 

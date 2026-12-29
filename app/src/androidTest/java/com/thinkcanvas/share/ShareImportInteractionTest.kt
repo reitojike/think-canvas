@@ -485,7 +485,7 @@ class ShareImportInteractionTest {
     }
 
     @PrSmoke
-    @Test fun manifestResolvesPlainTextShareAndLauncherWithoutClaimingImagesOrMultipleItems() {
+    @Test fun manifestResolvesPlainTextAndSupportedImageShareWithoutMultipleItems() {
         fun targets(action: String, type: String? = null, category: String = Intent.CATEGORY_DEFAULT) =
             context.packageManager.queryIntentActivities(Intent(action).setPackage(context.packageName)
                 .setType(type).addCategory(category), PackageManager.MATCH_DEFAULT_ONLY)
@@ -493,7 +493,12 @@ class ShareImportInteractionTest {
         val plainTargets = targets(Intent.ACTION_SEND, "text/plain")
         assertEquals(1, plainTargets.size)
         assertEquals(ActivityInfo.DOCUMENT_LAUNCH_NEVER, plainTargets.single().activityInfo.documentLaunchMode)
-        assertTrue(targets(Intent.ACTION_SEND, "image/png").isEmpty())
+        listOf("image/jpeg", "image/png", "image/webp").forEach { mime ->
+            assertEquals(1, targets(Intent.ACTION_SEND, mime).size)
+            assertTrue(targets(Intent.ACTION_SEND_MULTIPLE, mime).isEmpty())
+        }
+        assertTrue(targets(Intent.ACTION_SEND, "image/gif").isEmpty())
+        assertTrue(targets(Intent.ACTION_SEND, "video/mp4").isEmpty())
         assertTrue(targets(Intent.ACTION_SEND_MULTIPLE, "text/plain").isEmpty())
         assertNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
     }
