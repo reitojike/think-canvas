@@ -71,7 +71,9 @@ class ViewportPersistenceInteractionTest {
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use { scenario ->
             awaitCanvas()
             lateinit var harness: Harness
-            scenario.onActivity { harness = Harness(scenario, ViewModelProvider(it)[BoardSessionViewModel::class.java]) }
+            scenario.onActivity {
+                harness = Harness(scenario, ViewModelProvider(it)[BoardSessionViewModel::class.java])
+            }
             compose.waitUntil(10_000) { harness.navigation.focus() != null }
             compose.waitForIdle()
             harness.block()
