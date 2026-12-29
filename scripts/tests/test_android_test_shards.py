@@ -168,21 +168,28 @@ class ShardVerificationTest(unittest.TestCase):
         destination.parent.mkdir(parents=True)
         destination.write_bytes(source.read_bytes())
 
-    def verify(self, *, job_result="success", sha="abc123"):
+    def verify(self, *, job_result="success", sha="abc123", run_id="42", run_attempt="1"):
         out = self.root / "verification.json"
         args = argparse.Namespace(manifest=shards.SUITES.DEFAULT_MANIFEST, shard_count=3,
-                                  artifacts_dir=self.artifacts, expected_sha=sha, expected_run_id="42",
-                                  expected_run_attempt="1", shard_job_result=job_result,
+                                  artifacts_dir=self.artifacts, expected_sha=sha, expected_run_id=run_id,
+                                  expected_run_attempt=run_attempt, shard_job_result=job_result,
                                   verification_out=out, summary_out=self.root / "summary.md")
         code, stderr = run(shards.command_verify_union, args)
         return code, stderr, json.loads(out.read_text(encoding="utf-8"))
 
-    def stage_all(self, overrides=None):
+    def stage_all(self, overrides=None, *, attempts=("1", "1", "1")):
         overrides = overrides or {}
         for index in range(3):
-            code, _, _, shard_root = self.inspect(index, overrides.get(index, self.expected(index)))
+            with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": attempts[index]}):
+                code, _, _, shard_root = self.inspect(index, overrides.get(index, self.expected(index)))
             self.assertEqual(code, 0)
             self.stage(index, shard_root)
+
+    def change_metadata(self, index, **changes):
+        path = self.artifacts / shards.artifact_name(index) / "shard-metadata.json"
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        meta.update(changes)
+        path.write_text(json.dumps(meta), encoding="utf-8")
 
     def test_exact_shard_passes(self):
         code, _, payload, _ = self.inspect(0, self.expected(0))
@@ -271,7 +278,49 @@ class ShardVerificationTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("ANDROID_TEST_SHARD_OBSERVED_DRIFT", stderr)
 
-    def test_union_rejects_other_run(self):
+    def test_union_accepts_prior_attempt_shard_from_same_sha_and_run(self):
+        self.stage_all(attempts=("2", "1", "2"))
+        code, _, report = self.verify(run_attempt="2")
+        self.assertEqual((code, report["sample_status"], report["exact_union_match"], report["tests"]),
+                         (0, "valid", True, self.plan["expected_count"]))
+        self.assertEqual(report["run_attempt"], "2")
+        self.assertEqual([shard["run_attempt"] for shard in report["shards"]], ["2", "1", "2"])
+        summary = (self.root / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("| run_attempt |", summary)
+        self.assertIn("| 2/3 | `valid` | `success` | 1 |", summary)
+
+    def test_union_rejects_other_sha_in_prior_attempt(self):
+        self.stage_all(attempts=("2", "1", "2"))
+        self.change_metadata(1, sha="other")
+        code, stderr, report = self.verify(run_attempt="2")
+        self.assertEqual((code, report["sample_status"], report["exact_union_match"]), (1, "infra-invalid", False))
+        self.assertIn("ANDROID_TEST_SHARD_RUN_MISMATCH", stderr)
+        self.assertEqual(report["shards"][1]["reason"], "ANDROID_TEST_SHARD_RUN_MISMATCH")
+
+    def test_union_rejects_other_run_id_in_prior_attempt(self):
+        self.stage_all(attempts=("2", "1", "2"))
+        self.change_metadata(1, run_id="43")
+        code, stderr, report = self.verify(run_attempt="2")
+        self.assertEqual((code, report["sample_status"], report["exact_union_match"]), (1, "infra-invalid", False))
+        self.assertIn("ANDROID_TEST_SHARD_RUN_MISMATCH", stderr)
+
+    def test_union_rejects_future_and_invalid_attempts(self):
+        self.stage_all(attempts=("2", "1", "2"))
+        for attempt in ("3", "0", "-1", "01", "x", "", None):
+            with self.subTest(attempt=attempt):
+                self.change_metadata(1, run_attempt=attempt)
+                code, stderr, report = self.verify(run_attempt="2")
+                self.assertEqual((code, report["sample_status"], report["exact_union_match"]),
+                                 (1, "infra-invalid", False))
+                self.assertIn("ANDROID_TEST_SHARD_RUN_MISMATCH", stderr)
+
+    def test_union_rejects_invalid_current_attempt(self):
+        self.stage_all()
+        code, stderr, report = self.verify(run_attempt="0")
+        self.assertEqual((code, report["sample_status"], report["exact_union_match"]), (1, "infra-invalid", False))
+        self.assertIn("ANDROID_TEST_SHARD_RUN_MISMATCH", stderr)
+
+    def test_union_rejects_other_sha(self):
         self.stage_all()
         code, stderr, report = self.verify(sha="other")
         self.assertEqual((code, report["sample_status"]), (1, "infra-invalid"))
@@ -283,6 +332,15 @@ class ShardVerificationTest(unittest.TestCase):
             self.stage(index, shard_root)
         code, stderr, report = self.verify(job_result="failure")
         self.assertEqual((code, report["sample_status"], report["failures"]), (1, "valid", 1))
+        self.assertIn("ANDROID_TEST_SUITE_TEST_FAILURE", stderr)
+
+    def test_union_keeps_prior_attempt_test_failure_red(self):
+        for index in range(3):
+            with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "1" if index == 1 else "2"}):
+                _, _, _, shard_root = self.inspect(index, self.expected(index), failures=1 if index == 1 else 0)
+            self.stage(index, shard_root)
+        code, stderr, report = self.verify(run_attempt="2")
+        self.assertEqual((code, report["exact_union_match"], report["failures"]), (1, True, 1))
         self.assertIn("ANDROID_TEST_SUITE_TEST_FAILURE", stderr)
 
     def test_union_rejects_failed_shard_job_result(self):

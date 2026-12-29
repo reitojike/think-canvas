@@ -252,6 +252,17 @@ def command_inspect_shard(args: argparse.Namespace) -> None:
     print("ANDROID_TEST_SHARD_EXACT_IDENTITIES_PASS")
 
 
+def parse_run_attempt(value: object) -> int | None:
+    """GitHub Actions の run attempt は 1 から始まる正の整数。"""
+    text = str(value)
+    if not re.fullmatch(r"[1-9][0-9]*", text):
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
 def render_summary(report: dict) -> str:
     lines = [
         f"## Android 17 non-quarantined GMD（{report['shard_count']} shards）",
@@ -261,11 +272,11 @@ def render_summary(report: dict) -> str:
         f"- exact union: `{report['exact_union_match']}` ({report['tests']} / {report['expected_count']})",
         f"- failures / errors / skipped: `{report['failures']}` / `{report['errors']}` / `{report['skipped']}`",
         "",
-        "| shard | status | gmd_outcome | expected | tests | failures | errors | skipped | gmd_duration_s |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| shard | status | gmd_outcome | run_attempt | expected | tests | failures | errors | skipped | gmd_duration_s |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for shard in report["shards"]:
-        cells = [shard.get(key) for key in ("expected_count", *COUNTERS, "gmd_duration_seconds")]
+        cells = [shard.get(key) for key in ("run_attempt", "expected_count", *COUNTERS, "gmd_duration_seconds")]
         lines.append(
             f"| {shard['shard_index'] + 1}/{report['shard_count']} | `{shard['status']}` | "
             f"`{shard.get('gmd_outcome')}` | "
@@ -313,12 +324,13 @@ def command_verify_union(args: argparse.Namespace) -> None:
 
     observed: list[str] = []
     infra_errors: list[str] = []
+    expected_attempt = parse_run_attempt(args.expected_run_attempt)
     for planned in plan["shards"]:
         index = planned["shard_index"]
         shard_dir = args.artifacts_dir / artifact_name(index)
         entry: dict = {"shard_index": index, "status": "infra-invalid", "reason": None,
                        "expected_count": planned["expected_count"], "gmd_outcome": None,
-                       "gmd_duration_seconds": None, **{key: None for key in COUNTERS}}
+                       "run_attempt": None, "gmd_duration_seconds": None, **{key: None for key in COUNTERS}}
         report["shards"].append(entry)
 
         def reject(code: str) -> None:
@@ -335,11 +347,15 @@ def command_verify_union(args: argparse.Namespace) -> None:
             continue
         entry["gmd_outcome"] = meta.get("gmd_outcome")
         entry["gmd_duration_seconds"] = meta.get("gmd_duration_seconds")
+        artifact_attempt = parse_run_attempt(meta.get("run_attempt"))
+        entry["run_attempt"] = str(artifact_attempt) if artifact_attempt is not None else None
         if (meta.get("shard_index"), meta.get("shard_count"), meta.get("lane")) != (index, SHARD_COUNT, LANE):
             reject("ANDROID_TEST_SHARD_METADATA_MISMATCH")
             continue
-        if (str(meta.get("sha")), str(meta.get("run_id")), str(meta.get("run_attempt"))) != (
-                args.expected_sha, args.expected_run_id, args.expected_run_attempt):
+        # 失敗ジョブのみの再実行では成功済み shard の artifact が過去 attempt のまま残る。
+        # 同一 SHA・同一 run_id の現在または過去 attempt に限って受け入れる。
+        if ((str(meta.get("sha")), str(meta.get("run_id"))) != (args.expected_sha, args.expected_run_id)
+                or expected_attempt is None or artifact_attempt is None or artifact_attempt > expected_attempt):
             reject("ANDROID_TEST_SHARD_RUN_MISMATCH")
             continue
         if meta.get("shard_status") not in ("valid", "valid-red"):
