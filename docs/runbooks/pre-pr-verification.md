@@ -48,9 +48,13 @@ runbookに変動する総数・lane別件数は固定しません。過去のcen
 集約 job が全 shard の和集合を non-quarantined の期待 identity 集合と exact に照合します。
 shard 間の重複・欠落・余剰、実行0件の shard、artifact の欠落は infra-invalid とし、green にしません。
 失敗ジョブのみの再実行では、現在の集約 job と SHA・run_id が同一で、正の run_attempt が
-集約 job の run_attempt 以下の artifact を照合対象とします。過去 attempt 由来の shard も
-同じ exact identity・counter・device の検査を行い、成否を緩和しません。集約の JSON と Job Summary に
-各 shard の由来 run_attempt を残します。
+集約 job の run_attempt 以下の artifact を照合対象とします。shard と集約の artifact 名には
+run_attempt を付けて一意にし、同名 artifact の ID 順には依存しません。各 shard は数値として最大の
+attempt のディレクトリを選び、その名前と metadata の由来 attempt を照合します。最新の artifact が
+不正・失敗の場合に過去の成功へフォールバックしません。shard の upload 欠落・集約の download
+失敗も成功扱いしません。外部から成功済み artifact が削除された場合など、取得一覧に現れない最新 artifact の
+由来はこの照合単独では判別できないため、artifact は run 完了まで削除しません。過去 attempt 由来の shard も同じ exact identity・counter・device の検査を
+行い、成否を緩和しません。集約の JSON と Job Summary に各 shard の由来 run_attempt を残します。
 required check は集約 job の `Android 17 non-quarantined GMD` です。`@PrSmoke` の分類は manifest に
 残りますが、CI の required lane としては起動しません。
 quarantineの裁定、strict failure、sample判定、見直し判断は

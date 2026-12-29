@@ -110,6 +110,8 @@ class WorkflowShardConfigurationTest(unittest.TestCase):
         self.assertIn("shardIndex=$SHARD_INDEX", job)
         self.assertIn("notAnnotation=androidx.test.filters.FlakyTest", job)
         self.assertNotIn("testInstrumentationRunnerArguments.annotation=", job)
+        self.assertIn("name: android-17-gmd-non-quarantined-shard-${{ matrix.shard_index }}-of-3-attempt-${{ github.run_attempt }}", job)
+        self.assertIn("if-no-files-found: error", job)
         self.assertNotIn("event_name == 'push'", job)
 
     def test_aggregate_is_required_on_pull_request_and_main(self):
@@ -119,6 +121,9 @@ class WorkflowShardConfigurationTest(unittest.TestCase):
         self.assertIn("always() && !cancelled()", job)
         self.assertIn("verify-union", job)
         self.assertIn("--shard-count 3", job)
+        self.assertIn("pattern: android-17-gmd-non-quarantined-shard-*-of-3-attempt-*", job)
+        self.assertNotIn("continue-on-error: true", job)
+        self.assertIn("name: android-17-gmd-non-quarantined-verification-attempt-${{ github.run_attempt }}", job)
         self.assertNotIn("event_name == 'push'", job)
 
     def test_no_separate_smoke_lane_runs_in_parallel(self):
@@ -159,7 +164,8 @@ class ShardVerificationTest(unittest.TestCase):
         return code, stderr, payload, shard_root
 
     def stage(self, index, shard_root):
-        target = self.artifacts / shards.artifact_name(index)
+        meta = json.loads((shard_root / "shard-metadata.json").read_text(encoding="utf-8"))
+        target = self.artifacts / shards.artifact_name(index, meta["run_attempt"])
         (target / "xml").mkdir(parents=True)
         (target / "shard-metadata.json").write_text(
             (shard_root / "shard-metadata.json").read_text(encoding="utf-8"), encoding="utf-8")
@@ -186,7 +192,8 @@ class ShardVerificationTest(unittest.TestCase):
             self.stage(index, shard_root)
 
     def change_metadata(self, index, **changes):
-        path = self.artifacts / shards.artifact_name(index) / "shard-metadata.json"
+        path = max(self.artifacts.glob(f"{shards.ARTIFACT_PREFIX}{index}-of-3-attempt-*"),
+                   key=lambda p: int(p.name.rsplit("-", 1)[-1])) / "shard-metadata.json"
         meta = json.loads(path.read_text(encoding="utf-8"))
         meta.update(changes)
         path.write_text(json.dumps(meta), encoding="utf-8")
@@ -256,7 +263,7 @@ class ShardVerificationTest(unittest.TestCase):
     def test_union_rejects_cross_shard_duplicate(self):
         self.stage_all()
         # metadata と XML の両方に他 shard の identity を足して、shard 計画との不一致を確認する。
-        target = self.artifacts / shards.artifact_name(0)
+        target = self.artifacts / shards.artifact_name(0, "1")
         identities = [*self.expected(0), self.expected(1)[0]]
         ET.ElementTree(document(identities)).write(target / "xml" / shards.EXPECTED_XML_RELPATH,
                                                    encoding="utf-8", xml_declaration=True)
@@ -270,7 +277,7 @@ class ShardVerificationTest(unittest.TestCase):
 
     def test_union_rejects_observed_drift(self):
         self.stage_all()
-        meta_path = self.artifacts / shards.artifact_name(2) / "shard-metadata.json"
+        meta_path = self.artifacts / shards.artifact_name(2, "1") / "shard-metadata.json"
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["observed"] = meta["observed"][1:]
         meta_path.write_text(json.dumps(meta), encoding="utf-8")
@@ -288,6 +295,82 @@ class ShardVerificationTest(unittest.TestCase):
         summary = (self.root / "summary.md").read_text(encoding="utf-8")
         self.assertIn("| run_attempt |", summary)
         self.assertIn("| 2/3 | `valid` | `success` | 1 |", summary)
+
+    def stage_attempt(self, index, attempt, *, failures=0):
+        with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": str(attempt)}):
+            _, _, _, root = self.inspect(index, self.expected(index), failures=failures)
+        self.stage(index, root)
+
+    def test_union_selects_new_success_over_old_failure(self):
+        self.stage_attempt(0, 1)
+        self.stage_attempt(1, 1, failures=1)
+        self.stage_attempt(2, 1)
+        self.stage_attempt(1, 2)
+        code, _, report = self.verify(run_attempt="2")
+        self.assertEqual((code, report["exact_union_match"], report["tests"], report["failures"]),
+                         (0, True, self.plan["expected_count"], 0))
+        self.assertEqual([shard["run_attempt"] for shard in report["shards"]], ["1", "2", "1"])
+
+    def test_union_selects_numerically_latest_failure_not_old_success(self):
+        self.stage_all(attempts=("1", "2", "1"))
+        self.stage_attempt(1, 10, failures=1)
+        code, stderr, report = self.verify(run_attempt="10")
+        self.assertEqual((code, report["exact_union_match"], report["failures"]), (1, True, 1))
+        self.assertIn("ANDROID_TEST_SUITE_TEST_FAILURE", stderr)
+        self.assertEqual(report["shards"][1]["run_attempt"], "10")
+
+    def test_union_never_falls_back_if_latest_metadata_missing(self):
+        self.stage_all()
+        self.stage_attempt(1, 2)
+        path = self.artifacts / shards.artifact_name(1, 2) / "shard-metadata.json"
+        for contents in ("{broken", None):
+            with self.subTest(contents=contents):
+                if contents is None:
+                    path.unlink()
+                else:
+                    path.write_text(contents, encoding="utf-8")
+                code, stderr, report = self.verify(run_attempt="2")
+                self.assertEqual((code, report["exact_union_match"]), (1, False))
+                self.assertEqual(report["shards"][1]["run_attempt"], "2")
+                self.assertIn("ANDROID_TEST_SHARD_METADATA_MISSING", stderr)
+
+    def test_union_never_falls_back_if_latest_xml_missing(self):
+        self.stage_all()
+        self.stage_attempt(1, 2)
+        (self.artifacts / shards.artifact_name(1, 2) / "xml" / shards.EXPECTED_XML_RELPATH).unlink()
+        code, stderr, report = self.verify(run_attempt="2")
+        self.assertEqual((code, report["exact_union_match"]), (1, False))
+        self.assertIn("ANDROID_TEST_SUITE_FRESH_XML_REQUIRED", stderr)
+
+    def test_union_rejects_latest_mismatched_provenance_without_fallback(self):
+        self.stage_all()
+        self.stage_attempt(1, 2)
+        for changes in ({"sha": "other"}, {"run_id": "43"}, {"run_attempt": "1"},
+                        {"shard_index": 2}, {"run_attempt": None}):
+            with self.subTest(changes=changes):
+                self.change_metadata(1, sha="abc123", run_id="42", shard_index=1, run_attempt="2")
+                self.change_metadata(1, **changes)
+                code, _, report = self.verify(run_attempt="2")
+                self.assertEqual((code, report["exact_union_match"]), (1, False))
+                self.assertEqual(report["shards"][1]["run_attempt"], "2")
+
+    def test_union_rejects_future_or_malformed_artifact_names(self):
+        self.stage_all()
+        for name in (shards.artifact_name(1, 3), shards.artifact_name(1, "bad"),
+                     shards.artifact_name(1, "01"), shards.artifact_name(3, 1)):
+            with self.subTest(name=name):
+                path = self.artifacts / name
+                path.mkdir()
+                code, stderr, report = self.verify(run_attempt="2")
+                self.assertEqual((code, report["exact_union_match"]), (1, False))
+                self.assertIn("ANDROID_TEST_SHARD_ARTIFACT_NAME_INVALID", stderr)
+                path.rmdir()
+
+    def test_union_cannot_pass_if_current_shard_upload_failed(self):
+        self.stage_all()
+        code, stderr, _ = self.verify(run_attempt="2", job_result="failure")
+        self.assertEqual(code, 1)
+        self.assertIn("ANDROID_TEST_SHARD_JOB_FAILED", stderr)
 
     def test_union_rejects_other_sha_in_prior_attempt(self):
         self.stage_all(attempts=("2", "1", "2"))
@@ -318,7 +401,7 @@ class ShardVerificationTest(unittest.TestCase):
         self.stage_all()
         code, stderr, report = self.verify(run_attempt="0")
         self.assertEqual((code, report["sample_status"], report["exact_union_match"]), (1, "infra-invalid", False))
-        self.assertIn("ANDROID_TEST_SHARD_RUN_MISMATCH", stderr)
+        self.assertIn("ANDROID_TEST_SHARD_ARTIFACT_NAME_INVALID", stderr)
 
     def test_union_rejects_other_sha(self):
         self.stage_all()

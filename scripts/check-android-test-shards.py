@@ -46,8 +46,8 @@ def fail(code: str, detail: str | None = None):
     raise SystemExit(1)
 
 
-def artifact_name(shard_index: int) -> str:
-    return f"{ARTIFACT_PREFIX}{shard_index}-of-{SHARD_COUNT}"
+def artifact_name(shard_index: int, run_attempt: str | int) -> str:
+    return f"{ARTIFACT_PREFIX}{shard_index}-of-{SHARD_COUNT}-attempt-{run_attempt}"
 
 
 def java_string_hash(value: str) -> int:
@@ -325,9 +325,24 @@ def command_verify_union(args: argparse.Namespace) -> None:
     observed: list[str] = []
     infra_errors: list[str] = []
     expected_attempt = parse_run_attempt(args.expected_run_attempt)
+    # 同名 artifact を download-artifact に選ばせない。ID には attempt の順序保証がない。
+    # 名前の由来 attempt を先に選び、最新の内容が不正でも過去の成功へフォールバックしない。
+    candidates: dict[int, dict[int, Path]] = {index: {} for index in range(SHARD_COUNT)}
+    for path in sorted(args.artifacts_dir.glob(f"{ARTIFACT_PREFIX}*")):
+        match = re.fullmatch(rf"{ARTIFACT_PREFIX}([0-9])-of-{SHARD_COUNT}-attempt-([1-9][0-9]*)", path.name)
+        if not match or not path.is_dir():
+            infra_errors.append("ANDROID_TEST_SHARD_ARTIFACT_NAME_INVALID")
+            continue
+        index = int(match.group(1))
+        attempt = parse_run_attempt(match.group(2))
+        if (index not in candidates or path.name != artifact_name(index, match.group(2))
+                or expected_attempt is None or attempt is None or attempt > expected_attempt):
+            infra_errors.append("ANDROID_TEST_SHARD_ARTIFACT_NAME_INVALID")
+            continue
+        candidates[index][attempt] = path
+
     for planned in plan["shards"]:
         index = planned["shard_index"]
-        shard_dir = args.artifacts_dir / artifact_name(index)
         entry: dict = {"shard_index": index, "status": "infra-invalid", "reason": None,
                        "expected_count": planned["expected_count"], "gmd_outcome": None,
                        "run_attempt": None, "gmd_duration_seconds": None, **{key: None for key in COUNTERS}}
@@ -337,6 +352,12 @@ def command_verify_union(args: argparse.Namespace) -> None:
             entry["reason"] = code
             infra_errors.append(f"shard {index + 1}/{SHARD_COUNT}: {code}")
 
+        if not candidates[index]:
+            reject("ANDROID_TEST_SHARD_METADATA_MISSING")
+            continue
+        selected_attempt = max(candidates[index])
+        shard_dir = candidates[index][selected_attempt]
+        entry["run_attempt"] = str(selected_attempt)
         try:
             meta = json.loads((shard_dir / "shard-metadata.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -348,14 +369,13 @@ def command_verify_union(args: argparse.Namespace) -> None:
         entry["gmd_outcome"] = meta.get("gmd_outcome")
         entry["gmd_duration_seconds"] = meta.get("gmd_duration_seconds")
         artifact_attempt = parse_run_attempt(meta.get("run_attempt"))
-        entry["run_attempt"] = str(artifact_attempt) if artifact_attempt is not None else None
         if (meta.get("shard_index"), meta.get("shard_count"), meta.get("lane")) != (index, SHARD_COUNT, LANE):
             reject("ANDROID_TEST_SHARD_METADATA_MISMATCH")
             continue
         # 失敗ジョブのみの再実行では成功済み shard の artifact が過去 attempt のまま残る。
         # 同一 SHA・同一 run_id の現在または過去 attempt に限って受け入れる。
         if ((str(meta.get("sha")), str(meta.get("run_id"))) != (args.expected_sha, args.expected_run_id)
-                or expected_attempt is None or artifact_attempt is None or artifact_attempt > expected_attempt):
+                or artifact_attempt != selected_attempt):
             reject("ANDROID_TEST_SHARD_RUN_MISMATCH")
             continue
         if meta.get("shard_status") not in ("valid", "valid-red"):

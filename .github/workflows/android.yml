@@ -255,9 +255,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-17-gmd-non-quarantined-shard-${{ matrix.shard_index }}-of-3
+          name: android-17-gmd-non-quarantined-shard-${{ matrix.shard_index }}-of-3-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/shard-artifact
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
 
   managed-device:
@@ -273,10 +273,9 @@ jobs:
       - name: artifact 格納先を準備
         run: mkdir -p "$RUNNER_TEMP/shard-artifacts"
       - name: 全 shard の結果を取得
-        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
-          pattern: android-17-gmd-non-quarantined-shard-*-of-3
+          pattern: android-17-gmd-non-quarantined-shard-*-of-3-attempt-*
           path: ${{ runner.temp }}/shard-artifacts
           merge-multiple: false
       - name: shard 横断の exact identity union を確認
@@ -304,7 +303,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-17-gmd-non-quarantined-verification
+          name: android-17-gmd-non-quarantined-verification-attempt-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/android-required-verification.json
             ${{ runner.temp }}/android-required-summary.md
