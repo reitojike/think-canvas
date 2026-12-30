@@ -2,7 +2,15 @@ package com.thinkcanvas.canvas
 
 import android.content.Intent
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
@@ -30,7 +38,7 @@ class InkSplitMenuTest {
     @get:Rule val rule = createEmptyComposeRule()
 
     @Test
-    fun longPressSplitCreatesSeparateSelectableLines() = withGroup { board, saved, _ ->
+    fun longPressSplitCreatesSeparateSelectableLines() = withGroup { board, saved, _, _ ->
         // The group center is the shared endpoint of the two contiguous strokes.
         rule.onAllNodesWithContentDescription("ペンの線").onFirst().performTouchInput { longClick() }
         rule.waitForIdle()
@@ -43,7 +51,7 @@ class InkSplitMenuTest {
     }
 
     @Test
-    fun accessibilitySplitUsesSameSaveBoundaryAndDisappearsForSingleLines() = withGroup { board, saved, saveState ->
+    fun accessibilitySplitUsesSameSaveBoundaryAndDisappearsForSingleLines() = withGroup { board, saved, saveState, _ ->
         val actions = rule.onAllNodesWithContentDescription("ペンの線").onFirst()
             .fetchSemanticsNode().config[SemanticsActions.CustomActions]
         val split = actions.single { it.label == "まとまりを分ける" }.action
@@ -66,7 +74,53 @@ class InkSplitMenuTest {
         assertEquals(listOf(board.snapshot()), saved)
     }
 
-    private fun withGroup(block: (BoardState, MutableList<BoardSnapshot>, MutableStateFlow<BoardSaveState>) -> Unit) {
+    @Test
+    fun staleSplitActionCannotMutateAfterReplacementCanvas() = withGroup { board, saved, _, scenario ->
+        val oldAction = splitAction()
+        val original = board.snapshot()
+        val replacement = BoardState(initialInk = board.ink)
+        val replacementSaves = mutableListOf<BoardSnapshot>()
+        val replacementEditor = TextEditorSession()
+        scenario.onActivity { activity -> activity.setContent { MaterialTheme {
+            CanvasScreen(replacement, "Ink split", replacementEditor, MutableStateFlow(BoardSaveState.Idle),
+                { replacementSaves.add(it); null }, {}, {}, {})
+        } } }
+        rule.waitForIdle()
+        val replacementAction = splitAction()
+        rule.runOnUiThread {
+            assertFalse(oldAction())
+            assertEquals(original, board.snapshot())
+            assertEquals(original, replacement.snapshot())
+            assertTrue(saved.isEmpty())
+            assertTrue(replacementSaves.isEmpty())
+            assertTrue(replacementAction())
+        }
+        rule.waitForIdle()
+        assertEquals(2, replacement.ink.size)
+        assertEquals(1, replacementSaves.size)
+    }
+
+    @Test
+    fun splitMenuKeepsAllActionsReachableWithLargeText() = withGroup(narrow = true) { board, _, _, _ ->
+        rule.onAllNodesWithContentDescription("ペンの線").onFirst().performTouchInput { longClick() }
+        rule.waitForIdle()
+        val canvas = rule.onAllNodesWithContentDescription("キャンバス").onFirst().fetchSemanticsNode().boundsInRoot
+        val labels = listOf("まとまりを分ける", "複製", "削除", "閉じる")
+        val bounds = labels.map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot }
+        assertTrue(bounds.all { it.width > 0f && it.height > 0f && it.left >= canvas.left && it.right <= canvas.right })
+        assertTrue(bounds.zipWithNext().all { (left, right) -> left.right <= right.left })
+        rule.onNodeWithText(labels.first()).performClick()
+        rule.waitForIdle()
+        assertEquals(2, board.ink.size)
+    }
+
+    private fun splitAction(): () -> Boolean = rule.onAllNodesWithContentDescription("ペンの線").onFirst()
+        .fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "まとまりを分ける" }.action
+
+    private fun withGroup(
+        narrow: Boolean = false,
+        block: (BoardState, MutableList<BoardSnapshot>, MutableStateFlow<BoardSaveState>, ActivityScenario<MainActivity>) -> Unit,
+    ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
         val group = InkElement("group", InkKind.PEN, listOf(
@@ -78,17 +132,27 @@ class InkSplitMenuTest {
         val board = BoardState(initialInk = listOf(group))
         val saves = mutableListOf<BoardSnapshot>()
         val saveState = MutableStateFlow<BoardSaveState>(BoardSaveState.Idle)
+        val editor = TextEditorSession()
         val navigation = ViewportHistory()
         val metrics = context.resources.displayMetrics
         navigation.resize(metrics.widthPixels.toFloat(), metrics.heightPixels.toFloat(), metrics.density)
         navigation.initialize(Viewport(scale = metrics.density))
         try {
             scenario.onActivity { activity -> activity.setContent { MaterialTheme {
-                CanvasScreen(board, "Ink split", TextEditorSession(), saveState,
-                    { saves.add(it); null }, {}, {}, {}, viewportHistory = navigation)
+                if (narrow) {
+                    CompositionLocalProvider(LocalDensity provides Density(metrics.density, 2f)) {
+                        Box(Modifier.width(320.dp).fillMaxHeight()) {
+                            CanvasScreen(board, "Ink split", editor, saveState,
+                                { saves.add(it); null }, {}, {}, {}, viewportHistory = navigation)
+                        }
+                    }
+                } else {
+                    CanvasScreen(board, "Ink split", editor, saveState,
+                        { saves.add(it); null }, {}, {}, {}, viewportHistory = navigation)
+                }
             } } }
             rule.waitForIdle()
-            block(board, saves, saveState)
+            block(board, saves, saveState, scenario)
         } finally {
             scenario.close()
         }

@@ -142,6 +142,8 @@ private val textEditorMaxHeight = 150.dp
 private val editorToolbarHeight = 54.dp
 private val inkSplitMenuWidth = 160.dp
 private val inkSplitMenuHeight = 120.dp
+private val inkSplitOtherControlsWidth = 156.dp
+private val inkSplitMinControlWidth = 48.dp
 
 private class BlankTapBoundary {
     var active = true
@@ -1105,17 +1107,20 @@ fun CanvasScreen(
     }
 
     fun splitInkGroup(id: String): Boolean {
+        val ownerActive = blankTapBoundary.active && animationBoundary.active &&
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val idle = neutralNavigationAllowed(allowedMenuTarget = id) && !manualGestureActive
-        if (!idle || selectedIds.size > 1 || !latestProjection.value.visible(id) || saveBlocked()) return false
-        if (!board.splitInk(id)) return false
-        stopFling()
-        invalidatePointerContinuation()
-        selectedIds = emptySet()
-        selectedId = null
-        menuTarget = null
-        guidance = null
-        saveSnapshot()
-        return true
+        val available = selectedIds.size <= 1 && latestProjection.value.visible(id) && !saveBlocked()
+        return if (ownerActive && idle && available && board.splitInk(id)) {
+            stopFling()
+            invalidatePointerContinuation()
+            selectedIds = emptySet()
+            selectedId = null
+            menuTarget = null
+            guidance = null
+            saveSnapshot()
+            true
+        } else false
     }
 
     fun activateNonText(id: String): Boolean {
@@ -2698,8 +2703,12 @@ fun CanvasScreen(
                             }
                         }
                     } else if (splitAvailable) {
+                        // Three 48dp actions + 12dp row padding keep their existing touch targets.
+                        val availableWidth = with(density) { (canvasSize.width - menuX - 8f).toDp() }
+                        val splitWidth = (availableWidth - inkSplitOtherControlsWidth)
+                            .coerceIn(inkSplitMinControlWidth, inkSplitMenuWidth)
                         TextButton(enabled = !saveBlocked(), onClick = { splitInkGroup(id) },
-                            modifier = Modifier.widthIn(max = inkSplitMenuWidth)) {
+                            modifier = Modifier.widthIn(max = splitWidth)) {
                             Text(stringResource(R.string.menu_split_ink))
                         }
                     } else if (board.images.any { it.id == id }) {
