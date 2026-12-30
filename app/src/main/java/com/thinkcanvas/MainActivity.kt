@@ -487,8 +487,8 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(importState.phase, importState.request?.requestId,
                 importState.request?.destinationId, importState.writing, imageState.phase, imageState.hidden, page.value,
                 canvasReady.value, canvasOwnerId.value, listReady.value, transientPending.value, guide.state.visible,
-                errorMessage.value, shareDialog.value, shareBusy.value, boardActionsOwner.current, boardActionBusy.value,
-                listActionState, backupState, recoveryOffer) {
+                errorMessage.value, shareDialog.value, shareBusy.value,
+                boardActionsOwner.current, boardActionBusy.value, listActionState, backupState, recoveryOffer) {
                 val request = shareImports.state.request ?: return@LaunchedEffect
                 if (shareImports.state.writing) return@LaunchedEffect
                 try {
@@ -707,8 +707,8 @@ class MainActivity : ComponentActivity() {
                             onSaveViewport = { focus -> store.viewportPreferences.write(current.id, focus) },
                             imageResources = imageResources,
                             externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
-                                draftOfferBlocksCanvas() || boardActionsOwner.current != null || boardActionBusy.value ||
-                                (page.value as? Page.Board)?.id != current.id },
+                                draftOfferBlocksCanvas() || boardActionsOwner.current != null ||
+                                boardActionBusy.value || (page.value as? Page.Board)?.id != current.id },
                             onAddImage = { source, center, width, height ->
                                 if (imageImports.state.phase == com.thinkcanvas.image.ImageImportPhase.FAILED)
                                     imageImports.showFailure()
@@ -796,8 +796,8 @@ class MainActivity : ComponentActivity() {
                         if (!ownsRequest) return
                         val busy = transientPending.value || boardActionBusy.value
                         val importBlocked = shareImports.state.blocksCanvas || imageImports.state.blocksCanvas
-                        if (busy || importBlocked || !savedBoardReady()) return
-                        if (!boardActionsOwner.retire(boardActionsRequest)) return
+                        val ready = !busy && !importBlocked && savedBoardReady()
+                        if (!ready || !boardActionsOwner.retire(boardActionsRequest)) return
                         boardActionBusy.value = true
                         performTransient {
                             try {
