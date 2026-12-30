@@ -1111,7 +1111,8 @@ fun CanvasScreen(
             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val idle = neutralNavigationAllowed(allowedMenuTarget = id) && !manualGestureActive
         val available = selectedIds.size <= 1 && latestProjection.value.visible(id) && !saveBlocked()
-        return if (ownerActive && idle && available && board.splitInk(id)) {
+        val admitted = ownerActive && idle && available
+        return if (admitted && board.splitInk(id)) {
             stopFling()
             invalidatePointerContinuation()
             selectedIds = emptySet()
