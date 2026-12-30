@@ -2453,12 +2453,14 @@ fun CanvasScreen(
                     .padding(start = 14.dp, end = if (inkTool == null) 70.dp else 180.dp, top = 8.dp)
                     .onGloballyPositioned { chromeBounds["board"] = it.boundsInParent() },
                 boardName = boardName,
-                listEnabled = !saveBlocked() && draft == null && regionNameId == null,
+                enabled = CanvasBoardHeaderEnabled(
+                    list = !saveBlocked() && draft == null && regionNameId == null,
+                    actions = actionsVisible && !saveBlocked() && animationBoundary.active && importReady(),
+                ),
                 onOpenList = {
                     cancelBlankTap()
                     onOpenList()
                 },
-                actionsEnabled = actionsVisible && !saveBlocked() && animationBoundary.active && importReady(),
                 onBoardActions = if (onBoardActions != null && inkTool == null) {
                     {
                         if (!saveBlocked() && animationBoundary.active && importReady()) {
@@ -2888,13 +2890,14 @@ fun CanvasScreen(
     }
 }
 
+private data class CanvasBoardHeaderEnabled(val list: Boolean, val actions: Boolean)
+
 @Composable
 private fun CanvasBoardHeader(
     modifier: Modifier,
     boardName: String,
-    listEnabled: Boolean,
+    enabled: CanvasBoardHeaderEnabled,
     onOpenList: () -> Unit,
-    actionsEnabled: Boolean,
     onBoardActions: (() -> Unit)?,
 ) {
     val resources = LocalResources.current
@@ -2903,7 +2906,7 @@ private fun CanvasBoardHeader(
             modifier = Modifier.weight(1f, fill = false).height(44.dp)
                 .background(Color.White, RoundedCornerShape(24.dp))
                 .pillBorder(24f).padding(horizontal = 14.dp)
-                .clickable(enabled = listEnabled, onClick = onOpenList)
+                .clickable(enabled = enabled.list, onClick = onOpenList)
                 .semantics { contentDescription = resources.getString(R.string.canvas_open_board_list) },
             contentAlignment = Alignment.Center,
         ) {
@@ -2911,7 +2914,7 @@ private fun CanvasBoardHeader(
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onBoardActions != null) IconButton(
-            enabled = actionsEnabled,
+            enabled = enabled.actions,
             onClick = onBoardActions,
             modifier = Modifier.padding(start = 4.dp).size(44.dp)
                 .background(Color.White, CircleShape).pillBorder(22f)
