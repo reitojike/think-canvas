@@ -118,7 +118,12 @@ class InkSplitMenuTest {
 
     private fun withGroup(
         narrow: Boolean = false,
-        block: (BoardState, MutableList<BoardSnapshot>, MutableStateFlow<BoardSaveState>, ActivityScenario<MainActivity>) -> Unit,
+        block: (
+            BoardState,
+            MutableList<BoardSnapshot>,
+            MutableStateFlow<BoardSaveState>,
+            ActivityScenario<MainActivity>,
+        ) -> Unit,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
