@@ -404,12 +404,12 @@ fun CanvasScreen(
 
 
     // An expanded palette alone suppresses indicators and import, not viewport history (Issue #107).
-    fun neutralNavigationAllowed(): Boolean = saveState.value == BoardSaveState.Idle &&
+    fun neutralNavigationAllowed(allowedMenuTarget: String? = null): Boolean = saveState.value == BoardSaveState.Idle &&
         editorSession.pendingDraftAcknowledgement.value == null &&
         editorSession.draft.value == null && editorSession.regionNameDraft.value == null &&
         editorSession.imageDescriptionDraft.value == null && editorSession.pendingImageAcknowledgement.value == null &&
         !imagePickerOpen &&
-        discardTarget == null && menuTarget == null && attachmentEditor == null &&
+        discardTarget == null && (menuTarget == null || menuTarget == allowedMenuTarget) && attachmentEditor == null &&
         tool == SpatialTool.NONE && inkTool == null && moveOwner == null && movePreview == null &&
         handlePreview == null && spatialPreview == null && lassoPoints.isEmpty() &&
         gapPreview == null && inkPreview == null && imeInsets.getBottom(density) == 0
@@ -1103,10 +1103,11 @@ fun CanvasScreen(
     }
 
     fun splitInkGroup(id: String): Boolean {
-        val admitted = menuTarget == id || elementPrimaryActionAllowed()
-        if (!admitted || selectedIds.size > 1 || !latestProjection.value.visible(id) || saveBlocked()) return false
+        val idle = neutralNavigationAllowed(allowedMenuTarget = id) && !manualGestureActive
+        if (!idle || selectedIds.size > 1 || !latestProjection.value.visible(id) || saveBlocked()) return false
         if (!board.splitInk(id)) return false
         stopFling()
+        invalidatePointerContinuation()
         selectedIds = emptySet()
         selectedId = null
         menuTarget = null

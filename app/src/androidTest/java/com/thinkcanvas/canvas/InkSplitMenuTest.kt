@@ -19,6 +19,7 @@ import com.thinkcanvas.BoardSaveState
 import com.thinkcanvas.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +30,7 @@ class InkSplitMenuTest {
     @get:Rule val rule = createEmptyComposeRule()
 
     @Test
-    fun longPressSplitCreatesSeparateSelectableLines() = withGroup { board, saved ->
+    fun longPressSplitCreatesSeparateSelectableLines() = withGroup { board, saved, _ ->
         // The group center is the shared endpoint of the two contiguous strokes.
         rule.onAllNodesWithContentDescription("ペンの線").onFirst().performTouchInput { longClick() }
         rule.waitForIdle()
@@ -42,11 +43,19 @@ class InkSplitMenuTest {
     }
 
     @Test
-    fun accessibilitySplitUsesSameSaveBoundaryAndDisappearsForSingleLines() = withGroup { board, saved ->
+    fun accessibilitySplitUsesSameSaveBoundaryAndDisappearsForSingleLines() = withGroup { board, saved, saveState ->
         val actions = rule.onAllNodesWithContentDescription("ペンの線").onFirst()
             .fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        val split = actions.single { it.label == "まとまりを分ける" }.action
         rule.runOnUiThread {
-            assertTrue(actions.single { it.label == "まとまりを分ける" }.action())
+            saveState.value = BoardSaveState.Running(board.snapshot())
+            assertFalse(split())
+            saveState.value = BoardSaveState.Failed(board.snapshot())
+            assertFalse(split())
+            assertEquals(1, board.ink.size)
+            assertTrue(saved.isEmpty())
+            saveState.value = BoardSaveState.Idle
+            assertTrue(split())
         }
         rule.waitForIdle()
         val nodes = rule.onAllNodesWithContentDescription("ペンの線").fetchSemanticsNodes()
@@ -57,7 +66,7 @@ class InkSplitMenuTest {
         assertEquals(listOf(board.snapshot()), saved)
     }
 
-    private fun withGroup(block: (BoardState, MutableList<BoardSnapshot>) -> Unit) {
+    private fun withGroup(block: (BoardState, MutableList<BoardSnapshot>, MutableStateFlow<BoardSaveState>) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
         val group = InkElement("group", InkKind.PEN, listOf(
@@ -68,17 +77,18 @@ class InkSplitMenuTest {
         ))
         val board = BoardState(initialInk = listOf(group))
         val saves = mutableListOf<BoardSnapshot>()
+        val saveState = MutableStateFlow<BoardSaveState>(BoardSaveState.Idle)
         val navigation = ViewportHistory()
         val metrics = context.resources.displayMetrics
         navigation.resize(metrics.widthPixels.toFloat(), metrics.heightPixels.toFloat(), metrics.density)
         navigation.initialize(Viewport(scale = metrics.density))
         try {
             scenario.onActivity { activity -> activity.setContent { MaterialTheme {
-                CanvasScreen(board, "Ink split", TextEditorSession(), MutableStateFlow(BoardSaveState.Idle),
+                CanvasScreen(board, "Ink split", TextEditorSession(), saveState,
                     { saves.add(it); null }, {}, {}, {}, viewportHistory = navigation)
             } } }
             rule.waitForIdle()
-            block(board, saves)
+            block(board, saves, saveState)
         } finally {
             scenario.close()
         }
