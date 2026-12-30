@@ -92,7 +92,10 @@ class InkElementTest {
         assertTrue(board.addInkStroke(InkKind.PEN, stroke("two", 1_200, 1_300, 20f)))
         assertTrue(board.splitInk(board.ink.single().id))
         val children = board.ink
-        assertTrue(board.undo())
+        assertFalse(board.addInkStroke(InkKind.PEN, stroke("rapid", 1_400, 1_500, 40f)))
+        assertEquals(children, board.ink.take(2))
+        assertTrue(board.undo()) // undo only the rapid stroke
+        assertTrue(board.undo()) // undo the split
         assertEquals(1, board.ink.size)
         assertTrue(board.redo())
         assertEquals(children, board.ink)
