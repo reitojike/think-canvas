@@ -75,9 +75,11 @@ data class InkElement(
     fun translated(dx: Float, dy: Float) = copy(strokes = strokes.map { it.translated(dx, dy) })
 }
 
-fun List<InkElement>.withStroke(kind: InkKind, stroke: InkStroke): Pair<List<InkElement>, Boolean> {
+fun List<InkElement>.withStroke(
+    kind: InkKind, stroke: InkStroke, allowGrouping: Boolean = true,
+): Pair<List<InkElement>, Boolean> {
     val last = lastOrNull()
-    val grouped = last != null && last.kind == kind &&
+    val grouped = allowGrouping && last != null && last.kind == kind &&
         stroke.startedAt >= last.strokes.last().endedAt &&
         stroke.startedAt - last.strokes.last().endedAt <= 1_500L
     return if (grouped) {

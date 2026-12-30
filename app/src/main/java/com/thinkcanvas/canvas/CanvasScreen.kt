@@ -140,6 +140,10 @@ private val toolbar = CanvasPalette.Toolbar
 private val textEditorWidth = 166.dp
 private val textEditorMaxHeight = 150.dp
 private val editorToolbarHeight = 54.dp
+private val inkSplitMenuWidth = 160.dp
+private val inkSplitMenuHeight = 120.dp
+private val inkSplitOtherControlsWidth = 156.dp
+private val inkSplitMinControlWidth = 48.dp
 
 private class BlankTapBoundary {
     var active = true
@@ -404,12 +408,12 @@ fun CanvasScreen(
 
 
     // An expanded palette alone suppresses indicators and import, not viewport history (Issue #107).
-    fun neutralNavigationAllowed(): Boolean = saveState.value == BoardSaveState.Idle &&
+    fun neutralNavigationAllowed(allowedMenuTarget: String? = null): Boolean = saveState.value == BoardSaveState.Idle &&
         editorSession.pendingDraftAcknowledgement.value == null &&
         editorSession.draft.value == null && editorSession.regionNameDraft.value == null &&
         editorSession.imageDescriptionDraft.value == null && editorSession.pendingImageAcknowledgement.value == null &&
         !imagePickerOpen &&
-        discardTarget == null && menuTarget == null && attachmentEditor == null &&
+        discardTarget == null && (menuTarget == null || menuTarget == allowedMenuTarget) && attachmentEditor == null &&
         tool == SpatialTool.NONE && inkTool == null && moveOwner == null && movePreview == null &&
         handlePreview == null && spatialPreview == null && lassoPoints.isEmpty() &&
         gapPreview == null && inkPreview == null && imeInsets.getBottom(density) == 0
@@ -1100,6 +1104,24 @@ fun CanvasScreen(
             TextPrimaryAction.REMOVE_FROM_SELECTION -> removeSelection(id)
         }
         return true
+    }
+
+    fun splitInkGroup(id: String): Boolean {
+        val ownerActive = blankTapBoundary.active && animationBoundary.active &&
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val idle = neutralNavigationAllowed(allowedMenuTarget = id) && !manualGestureActive
+        val available = selectedIds.size <= 1 && latestProjection.value.visible(id) && !saveBlocked()
+        val admitted = ownerActive && idle && available
+        return if (admitted && board.splitInk(id)) {
+            stopFling()
+            invalidatePointerContinuation()
+            selectedIds = emptySet()
+            selectedId = null
+            menuTarget = null
+            guidance = null
+            saveSnapshot()
+            true
+        } else false
     }
 
     fun activateNonText(id: String): Boolean {
@@ -2089,6 +2111,7 @@ fun CanvasScreen(
         InkLayer(displaySnapshot.ink.filter { displayProjection.visible(it.id) }, InkKind.MARKER,
             viewport, selectedIds, movingIds, inkPreview, dimmed = searchOpen && searchQuery.isNotBlank(),
             onSelect = { id -> activateNonText(id) },
+            onSplit = if (selectedIds.size <= 1) ::splitInkGroup else null,
             onMove = { id, dx, dy ->
                 if (saveBlocked()) false else board.moveSelection(
                     if (id in selectedIds) selectedIds else setOf(id), dx, dy,
@@ -2354,6 +2377,7 @@ fun CanvasScreen(
         InkLayer(displaySnapshot.ink.filter { displayProjection.visible(it.id) }, InkKind.PEN,
             viewport, selectedIds, movingIds, inkPreview, dimmed = searchOpen && searchQuery.isNotBlank(),
             onSelect = { id -> activateNonText(id) },
+            onSplit = if (selectedIds.size <= 1) ::splitInkGroup else null,
             onMove = { id, dx, dy ->
                 if (saveBlocked()) false else board.moveSelection(
                     if (id in selectedIds) selectedIds else setOf(id), dx, dy,
@@ -2647,8 +2671,10 @@ fun CanvasScreen(
                     ?: board.snapshot().centerOf(id) ?: WorldPoint(0f, 0f)
                 val (anchorX, anchorY) = viewport.worldToScreen(center.x, center.y)
                 val menuX = anchorX.coerceIn(8f, maxOf(8f, canvasSize.width - with(density) { 320.dp.toPx() }))
+                val splitAvailable = selectedIds.size <= 1 && board.ink.any { it.id == id && it.strokes.size > 1 }
+                val menuHeight = if (splitAvailable) inkSplitMenuHeight else 70.dp
                 val menuY = (anchorY + with(density) { 22.dp.toPx() })
-                    .coerceIn(8f, maxOf(8f, canvasSize.height - with(density) { 70.dp.toPx() }))
+                    .coerceIn(8f, maxOf(8f, canvasSize.height - with(density) { menuHeight.toPx() }))
                 Row(Modifier.align(Alignment.TopStart).offsetPx(menuX, menuY)
                     .background(Color.White, RoundedCornerShape(10.dp))
                     .pillBorder(10f).padding(6.dp)
@@ -2676,6 +2702,15 @@ fun CanvasScreen(
                                 openRegionName(id, board.shapes.first { it.id == id }.name)
                                 menuTarget = null
                             }
+                        }
+                    } else if (splitAvailable) {
+                        // Three 48dp actions + 12dp row padding keep their existing touch targets.
+                        val availableWidth = with(density) { (canvasSize.width - menuX - 8f).toDp() }
+                        val splitWidth = (availableWidth - inkSplitOtherControlsWidth)
+                            .coerceIn(inkSplitMinControlWidth, inkSplitMenuWidth)
+                        TextButton(enabled = !saveBlocked(), onClick = { splitInkGroup(id) },
+                            modifier = Modifier.widthIn(max = splitWidth)) {
+                            Text(stringResource(R.string.menu_split_ink))
                         }
                     } else if (board.images.any { it.id == id }) {
                         TextButton(enabled = !saveBlocked(), onClick = { openImageDescription(id) }) {
