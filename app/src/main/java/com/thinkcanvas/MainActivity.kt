@@ -68,6 +68,8 @@ private data class ShareDialogState(
     val message: String? = null,
 )
 
+private class BoardActionsRequest(val boardId: Long)
+
 private sealed interface Page {
     data object Loading : Page
     data object List : Page
@@ -188,7 +190,7 @@ class MainActivity : ComponentActivity() {
         val startupLoadFailed = mutableStateOf(false)
         val shareDialog = mutableStateOf<ShareDialogState?>(null)
         val shareBusy = mutableStateOf(false)
-        val boardActionsOwner = mutableStateOf<Long?>(null)
+        val boardActionsOwner = mutableStateOf<BoardActionsRequest?>(null)
         val boardActionBusy = mutableStateOf(false)
         val importBoards = mutableStateOf<List<BoardRow>>(emptyList())
         val canvasReady = mutableStateOf(false)
@@ -744,7 +746,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onBoardActions = {
                                 if (!shareImports.state.blocksCanvas && baseImportReady() &&
-                                    page.value === current) boardActionsOwner.value = current.id
+                                    lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                                    page.value === current) boardActionsOwner.value = BoardActionsRequest(current.id)
                             },
                             onShareSelection = { ids -> if (!shareImports.state.blocksCanvas && !imageImports.state.blocksCanvas &&
                                 boardActionsOwner.value == null && !boardActionBusy.value) performTransient {
@@ -768,7 +771,8 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { TextButton(onClick = { imageImports.hideFailure() }) { Text(stringResource(R.string.dialog_close)) } })
                 }
                 val shownBoard = page.value as? Page.Board
-                if (shownBoard != null && boardActionsOwner.value == shownBoard.id) {
+                val boardActionsRequest = boardActionsOwner.value
+                if (shownBoard != null && boardActionsRequest?.boardId == shownBoard.id) {
                     fun savedBoardReady(): Boolean {
                         val snapshot = shownBoard.state.snapshot()
                         val editor = boardSessions.textEditorFor(shownBoard.id, snapshot)
@@ -779,7 +783,8 @@ class MainActivity : ComponentActivity() {
                             editor.pendingImageAcknowledgement.value == null
                     }
                     fun submitBoardAction(name: String?) {
-                        if (page.value !== shownBoard || boardActionsOwner.value != shownBoard.id ||
+                        if (page.value !== shownBoard || boardActionsOwner.value !== boardActionsRequest ||
+                            !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
                             transientPending.value || boardActionBusy.value ||
                             shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
                             !savedBoardReady()) return
@@ -806,10 +811,14 @@ class MainActivity : ComponentActivity() {
                             } finally { boardActionBusy.value = false }
                         }
                     }
-                    BoardActionsDialog(shownBoard.name,
-                        onRename = { submitBoardAction(it) },
-                        onShare = { submitBoardAction(null) },
-                        onDismiss = { if (boardActionsOwner.value == shownBoard.id) boardActionsOwner.value = null })
+                    key(boardActionsRequest) {
+                        BoardActionsDialog(shownBoard.name,
+                            onRename = { submitBoardAction(it) },
+                            onShare = { submitBoardAction(null) },
+                            onDismiss = {
+                                if (boardActionsOwner.value === boardActionsRequest) boardActionsOwner.value = null
+                            })
+                    }
                 }
                 val noOtherDialog = !guide.state.visible && errorMessage.value == null &&
                     shareDialog.value == null && boardActionsOwner.value == null && !boardActionBusy.value

@@ -2440,9 +2440,9 @@ fun CanvasScreen(
                 ) { Text("‹ $boardName", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (onBoardActions != null && inkTool == null) IconButton(
-                    enabled = !saveBlocked() && importReady(),
+                    enabled = !saveBlocked() && animationBoundary.active && importReady(),
                     onClick = {
-                        if (!saveBlocked() && importReady()) {
+                        if (!saveBlocked() && animationBoundary.active && importReady()) {
                             cancelBlankTap()
                             onBoardActions()
                         }
