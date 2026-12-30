@@ -769,12 +769,20 @@ class MainActivity : ComponentActivity() {
                 }
                 val shownBoard = page.value as? Page.Board
                 if (shownBoard != null && boardActionsOwner.value == shownBoard.id) {
+                    fun savedBoardReady(): Boolean {
+                        val snapshot = shownBoard.state.snapshot()
+                        val editor = boardSessions.textEditorFor(shownBoard.id, snapshot)
+                        return page.value === shownBoard &&
+                            boardSessions.saveStateFor(shownBoard.id, snapshot).value == BoardSaveState.Idle &&
+                            editor.draft.value == null && editor.regionNameDraft.value == null &&
+                            editor.imageDescriptionDraft.value == null && editor.pendingDraftAcknowledgement.value == null &&
+                            editor.pendingImageAcknowledgement.value == null
+                    }
                     fun submitBoardAction(name: String?) {
                         if (page.value !== shownBoard || boardActionsOwner.value != shownBoard.id ||
                             transientPending.value || boardActionBusy.value ||
                             shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
-                            boardSessions.saveStateFor(shownBoard.id, shownBoard.state.snapshot()).value != BoardSaveState.Idle)
-                            return
+                            !savedBoardReady()) return
                         boardActionBusy.value = true
                         boardActionsOwner.value = null
                         performTransient {
@@ -785,9 +793,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (page.value === shownBoard) page.value = shownBoard.copy(name = name.trim())
                                 } else {
+                                    val admittedSnapshot = shownBoard.state.snapshot()
                                     val stored = store.savedBoard(shownBoard.id)
                                         ?: error(getString(R.string.operation_failed))
-                                    check(stored.snapshot == shownBoard.state.snapshot()) {
+                                    // The saved board is the renderer authority. Compare the live session before
+                                    // and after the serialized read, not persisted/encoded Ink float geometry.
+                                    check(savedBoardReady() && admittedSnapshot == shownBoard.state.snapshot()) {
                                         getString(R.string.operation_failed)
                                     }
                                     showShare(stored.details.name, stored.snapshot, shareTypography)

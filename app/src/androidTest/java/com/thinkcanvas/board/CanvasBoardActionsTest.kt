@@ -24,9 +24,15 @@ import com.thinkcanvas.BoardSessionViewModel
 import com.thinkcanvas.MainActivity
 import com.thinkcanvas.canvas.BoardSnapshot
 import com.thinkcanvas.canvas.TextElement
+import com.thinkcanvas.canvas.InkElement
+import com.thinkcanvas.canvas.InkKind
+import com.thinkcanvas.canvas.InkStroke
+import com.thinkcanvas.canvas.InkPoint
+import com.thinkcanvas.canvas.InkInputType
 import com.thinkcanvas.data.BoardRow
 import com.thinkcanvas.data.CanvasDatabase
 import com.thinkcanvas.data.CanvasStore
+import com.thinkcanvas.data.InkStrokeRow
 import com.thinkcanvas.data.TextElementRow
 import com.thinkcanvas.data.showBoardOneAtStartup
 import kotlinx.coroutines.CompletableDeferred
@@ -47,7 +53,10 @@ class CanvasBoardActionsTest {
     private val initial = BoardSnapshot(texts = listOf(
         TextElement(id = "first", text = "手前の要素", x = 150f, y = 180f),
         TextElement(id = "second", text = "遠い要素", x = 650f, y = 700f),
-    ))
+    ), ink = listOf(InkElement("strokes", InkKind.PEN, listOf(
+        InkStroke("stroke", 10L, 30L, InkInputType.TOUCH, listOf(
+            InkPoint(350f, 400f, 0L), InkPoint(380f, 430f, 20L)))
+    ))))
 
     private fun seed() = runBlocking {
         store.boards()
@@ -58,7 +67,8 @@ class CanvasBoardActionsTest {
             dao.boards().forEach { dao.deleteBoard(it.id) }
             dao.putBoard(BoardRow(1L, "元の名前"))
             dao.putBoard(BoardRow(2L, "別のボード"))
-            dao.replaceAll(1L, initial.texts.map { TextElementRow.fromModel(1L, it) }, emptyList(), emptyList())
+            dao.replaceAll(1L, initial.texts.map { TextElementRow.fromModel(1L, it) }, emptyList(), emptyList(),
+                initial.ink.flatMap { InkStrokeRow.fromModel(1L, it) })
         } finally { database.close() }
         showBoardOneAtStartup(context)
     }
