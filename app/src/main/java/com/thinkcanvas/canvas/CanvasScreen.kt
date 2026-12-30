@@ -140,6 +140,8 @@ private val toolbar = CanvasPalette.Toolbar
 private val textEditorWidth = 166.dp
 private val textEditorMaxHeight = 150.dp
 private val editorToolbarHeight = 54.dp
+private val inkSplitMenuWidth = 160.dp
+private val inkSplitMenuHeight = 120.dp
 
 private class BlankTapBoundary {
     var active = true
@@ -2663,8 +2665,10 @@ fun CanvasScreen(
                     ?: board.snapshot().centerOf(id) ?: WorldPoint(0f, 0f)
                 val (anchorX, anchorY) = viewport.worldToScreen(center.x, center.y)
                 val menuX = anchorX.coerceIn(8f, maxOf(8f, canvasSize.width - with(density) { 320.dp.toPx() }))
+                val splitAvailable = selectedIds.size <= 1 && board.ink.any { it.id == id && it.strokes.size > 1 }
+                val menuHeight = if (splitAvailable) inkSplitMenuHeight else 70.dp
                 val menuY = (anchorY + with(density) { 22.dp.toPx() })
-                    .coerceIn(8f, maxOf(8f, canvasSize.height - with(density) { 70.dp.toPx() }))
+                    .coerceIn(8f, maxOf(8f, canvasSize.height - with(density) { menuHeight.toPx() }))
                 Row(Modifier.align(Alignment.TopStart).offsetPx(menuX, menuY)
                     .background(Color.White, RoundedCornerShape(10.dp))
                     .pillBorder(10f).padding(6.dp)
@@ -2693,8 +2697,9 @@ fun CanvasScreen(
                                 menuTarget = null
                             }
                         }
-                    } else if (selectedIds.size <= 1 && board.ink.any { it.id == id && it.strokes.size > 1 }) {
-                        TextButton(enabled = !saveBlocked(), onClick = { splitInkGroup(id) }) {
+                    } else if (splitAvailable) {
+                        TextButton(enabled = !saveBlocked(), onClick = { splitInkGroup(id) },
+                            modifier = Modifier.widthIn(max = inkSplitMenuWidth)) {
                             Text(stringResource(R.string.menu_split_ink))
                         }
                     } else if (board.images.any { it.id == id }) {
