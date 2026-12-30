@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
+import com.thinkcanvas.board.BoardActionsDialog
 import com.thinkcanvas.board.BoardImageRenderer
 import com.thinkcanvas.board.BoardListScreen
 import com.thinkcanvas.board.ExportTypography
@@ -187,6 +188,8 @@ class MainActivity : ComponentActivity() {
         val startupLoadFailed = mutableStateOf(false)
         val shareDialog = mutableStateOf<ShareDialogState?>(null)
         val shareBusy = mutableStateOf(false)
+        val boardActionsOwner = mutableStateOf<Long?>(null)
+        val boardActionBusy = mutableStateOf(false)
         val importBoards = mutableStateOf<List<BoardRow>>(emptyList())
         val canvasReady = mutableStateOf(false)
         val listReady = mutableStateOf(true)
@@ -408,7 +411,8 @@ class MainActivity : ComponentActivity() {
             fun baseImportReady(ignoreImage: Boolean = false): Boolean {
                 if (draftOfferBlocksCanvas()) return false
                 if (!ignoreImage && imageImports.state.blocksCanvas) return false
-                val dialogVisible = guide.state.visible || errorMessage.value != null || shareDialog.value != null
+                val dialogVisible = guide.state.visible || errorMessage.value != null || shareDialog.value != null ||
+                    boardActionsOwner.value != null || boardActionBusy.value
                 if (dialogVisible || transientPending.value || shareBusy.value) return false
                 if (listTransferBusy()) return false
                 return when (val shown = page.value) {
@@ -420,6 +424,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(imageState.phase, imageState.request?.requestId, imageState.launchNeeded,
                 page.value, canvasReady.value, canvasOwnerId.value, transientPending.value,
                 guide.state.visible, errorMessage.value, shareDialog.value, shareBusy.value,
+                boardActionsOwner.value, boardActionBusy.value,
                 listActionState, backupState, recoveryOffer) {
                 val request = imageImports.state.request ?: return@LaunchedEffect
                 try {
@@ -481,7 +486,8 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(importState.phase, importState.request?.requestId,
                 importState.request?.destinationId, importState.writing, imageState.phase, imageState.hidden, page.value,
                 canvasReady.value, canvasOwnerId.value, listReady.value, transientPending.value, guide.state.visible,
-                errorMessage.value, shareDialog.value, shareBusy.value, listActionState, backupState, recoveryOffer) {
+                errorMessage.value, shareDialog.value, shareBusy.value, boardActionsOwner.value, boardActionBusy.value,
+                listActionState, backupState, recoveryOffer) {
                 val request = shareImports.state.request ?: return@LaunchedEffect
                 if (shareImports.state.writing) return@LaunchedEffect
                 try {
@@ -700,7 +706,8 @@ class MainActivity : ComponentActivity() {
                             onSaveViewport = { focus -> store.viewportPreferences.write(current.id, focus) },
                             imageResources = imageResources,
                             externalInteractionBlocked = { shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
-                                draftOfferBlocksCanvas() || (page.value as? Page.Board)?.id != current.id },
+                                draftOfferBlocksCanvas() || boardActionsOwner.value != null || boardActionBusy.value ||
+                                (page.value as? Page.Board)?.id != current.id },
                             onAddImage = { source, center, width, height ->
                                 if (imageImports.state.phase == com.thinkcanvas.image.ImageImportPhase.FAILED)
                                     imageImports.showFailure()
@@ -721,6 +728,7 @@ class MainActivity : ComponentActivity() {
                                 if (!shareImports.state.blocksCanvas && !imageImports.state.blocksCanvas &&
                                     boardSessions.saveStateFor(current.id, current.state.snapshot()).value ==
                                     BoardSaveState.Idle && !transientPending.value &&
+                                    boardActionsOwner.value == null && !boardActionBusy.value &&
                                     listActionState == BoardListActionState.Idle) {
                                     navigationTargetIsList = true
                                     page.value = Page.Loading
@@ -734,7 +742,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onShareSelection = { ids -> if (!shareImports.state.blocksCanvas && !imageImports.state.blocksCanvas) performTransient {
+                            onBoardActions = {
+                                if (!shareImports.state.blocksCanvas && baseImportReady() &&
+                                    page.value === current) boardActionsOwner.value = current.id
+                            },
+                            onShareSelection = { ids -> if (!shareImports.state.blocksCanvas && !imageImports.state.blocksCanvas &&
+                                boardActionsOwner.value == null && !boardActionBusy.value) performTransient {
                                 val stored = store.savedBoard(current.id)
                                     ?: error("ボードが見つかりません")
                                 showShare(stored.details.name, stored.snapshot, shareTypography, ids)
@@ -754,7 +767,41 @@ class MainActivity : ComponentActivity() {
                         }) { Text(stringResource(if (imageState.request?.accepted == null) R.string.image_import_pick_again else R.string.retry)) } },
                         dismissButton = { TextButton(onClick = { imageImports.hideFailure() }) { Text(stringResource(R.string.dialog_close)) } })
                 }
-                val noOtherDialog = !guide.state.visible && errorMessage.value == null && shareDialog.value == null
+                val shownBoard = page.value as? Page.Board
+                if (shownBoard != null && boardActionsOwner.value == shownBoard.id) {
+                    fun submitBoardAction(name: String?) {
+                        if (page.value !== shownBoard || boardActionsOwner.value != shownBoard.id ||
+                            transientPending.value || boardActionBusy.value ||
+                            shareImports.state.blocksCanvas || imageImports.state.blocksCanvas ||
+                            boardSessions.saveStateFor(shownBoard.id, shownBoard.state.snapshot()).value != BoardSaveState.Idle)
+                            return
+                        boardActionBusy.value = true
+                        boardActionsOwner.value = null
+                        performTransient {
+                            try {
+                                if (name != null) {
+                                    check(store.rename(shownBoard.id, name.trim())) {
+                                        getString(R.string.operation_failed)
+                                    }
+                                    if (page.value === shownBoard) page.value = shownBoard.copy(name = name.trim())
+                                } else {
+                                    val stored = store.savedBoard(shownBoard.id)
+                                        ?: error(getString(R.string.operation_failed))
+                                    check(stored.snapshot == shownBoard.state.snapshot()) {
+                                        getString(R.string.operation_failed)
+                                    }
+                                    showShare(stored.details.name, stored.snapshot, shareTypography)
+                                }
+                            } finally { boardActionBusy.value = false }
+                        }
+                    }
+                    BoardActionsDialog(shownBoard.name,
+                        onRename = { submitBoardAction(it) },
+                        onShare = { submitBoardAction(null) },
+                        onDismiss = { if (boardActionsOwner.value == shownBoard.id) boardActionsOwner.value = null })
+                }
+                val noOtherDialog = !guide.state.visible && errorMessage.value == null &&
+                    shareDialog.value == null && boardActionsOwner.value == null && !boardActionBusy.value
                 val recoveryReady = !transientPending.value && listActionState == BoardListActionState.Idle &&
                     backupState == BoardBackupState.Idle
                 val canShowRecovery = noOtherDialog && recoveryReady
