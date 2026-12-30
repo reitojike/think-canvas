@@ -62,6 +62,7 @@ fun InkLayer(
     onSelect: (String) -> Boolean,
     onMove: (String, Float, Float) -> Boolean,
     onDelete: (String) -> Boolean,
+    onSplit: ((String) -> Boolean)? = null,
 ) {
     val strings = LocalResources.current
     val renderer = remember { CanvasStrokeRenderer.create() }
@@ -107,13 +108,18 @@ fun InkLayer(
             contentDescription = if (kind == InkKind.PEN) strings.getString(R.string.ink_pen_description) else strings.getString(R.string.ink_marker_description)
             stateDescription = if (element.id in selected) strings.getString(R.string.selection_state_selected) else strings.getString(R.string.unselected)
             onClick(label = selectionTapLabel(strings, element.id, selected)) { onSelect(element.id) }
-            customActions = listOf(
-                CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(element.id, -16f, 0f) },
-                CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(element.id, 16f, 0f) },
-                CustomAccessibilityAction(strings.getString(R.string.element_move_up)) { onMove(element.id, 0f, -16f) },
-                CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(element.id, 0f, 16f) },
-                CustomAccessibilityAction(strings.getString(R.string.element_delete)) { onDelete(element.id) },
-            )
+            customActions = buildList {
+                addAll(listOf(
+                    CustomAccessibilityAction(strings.getString(R.string.element_move_left)) { onMove(element.id, -16f, 0f) },
+                    CustomAccessibilityAction(strings.getString(R.string.element_move_right)) { onMove(element.id, 16f, 0f) },
+                    CustomAccessibilityAction(strings.getString(R.string.element_move_up)) { onMove(element.id, 0f, -16f) },
+                    CustomAccessibilityAction(strings.getString(R.string.element_move_down)) { onMove(element.id, 0f, 16f) },
+                    CustomAccessibilityAction(strings.getString(R.string.element_delete)) { onDelete(element.id) },
+                ))
+                if (element.strokes.size > 1 && onSplit != null) {
+                    add(CustomAccessibilityAction(strings.getString(R.string.menu_split_ink)) { onSplit(element.id) })
+                }
+            }
         })
     }
 }

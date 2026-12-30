@@ -39,6 +39,7 @@ class BoardState(
     private data class Change(val before: BoardSnapshot, val after: BoardSnapshot)
     private val undoStack = ArrayDeque<Change>()
     private val redoStack = ArrayDeque<Change>()
+    private var groupingTailId: String? = null
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -70,9 +71,18 @@ class BoardState(
         images = images.map { if (it.id == id) it.copy(altText = altText) else it }))
 
     fun addInkStroke(kind: InkKind, stroke: InkStroke): Boolean {
-        val (next, grouped) = ink.withStroke(kind, stroke)
+        val (next, grouped) = ink.withStroke(kind, stroke, groupingTailId == ink.lastOrNull()?.id)
         record(snapshot().copy(ink = next))
+        groupingTailId = next.last().id
         return grouped
+    }
+
+    fun splitInk(id: String): Boolean {
+        val group = ink.firstOrNull { it.id == id && it.strokes.size > 1 } ?: return false
+        val children = group.strokes.map { stroke -> InkElement(kind = group.kind, strokes = listOf(stroke)) }
+        val changed = record(snapshot().copy(ink = ink.flatMap { if (it.id == id) children else listOf(it) }))
+        if (changed) groupingTailId = null
+        return changed
     }
 
     fun create(text: String, kind: TextKind, color: TextColor, x: Float, y: Float): TextElement? {
@@ -166,6 +176,7 @@ class BoardState(
     fun undo(): Boolean {
         val change = undoStack.removeLastOrNull() ?: return false
         restore(change.before)
+        groupingTailId = null
         redoStack.addLast(change)
         return true
     }
@@ -173,6 +184,7 @@ class BoardState(
     fun redo(): Boolean {
         val change = redoStack.removeLastOrNull() ?: return false
         restore(change.after)
+        groupingTailId = null
         undoStack.addLast(change)
         return true
     }

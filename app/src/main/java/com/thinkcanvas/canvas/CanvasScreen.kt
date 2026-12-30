@@ -1102,6 +1102,19 @@ fun CanvasScreen(
         return true
     }
 
+    fun splitInkGroup(id: String): Boolean {
+        val admitted = menuTarget == id || elementPrimaryActionAllowed()
+        if (!admitted || selectedIds.size > 1 || !latestProjection.value.visible(id) || saveBlocked()) return false
+        if (!board.splitInk(id)) return false
+        stopFling()
+        selectedIds = emptySet()
+        selectedId = null
+        menuTarget = null
+        guidance = null
+        saveSnapshot()
+        return true
+    }
+
     fun activateNonText(id: String): Boolean {
         if (!elementPrimaryActionAllowed() || !latestProjection.value.visible(id)) return false
         val region = board.shapes.firstOrNull { it.id == id && it.kind == ShapeKind.REGION }
@@ -2089,6 +2102,7 @@ fun CanvasScreen(
         InkLayer(displaySnapshot.ink.filter { displayProjection.visible(it.id) }, InkKind.MARKER,
             viewport, selectedIds, movingIds, inkPreview, dimmed = searchOpen && searchQuery.isNotBlank(),
             onSelect = { id -> activateNonText(id) },
+            onSplit = if (selectedIds.size <= 1) ::splitInkGroup else null,
             onMove = { id, dx, dy ->
                 if (saveBlocked()) false else board.moveSelection(
                     if (id in selectedIds) selectedIds else setOf(id), dx, dy,
@@ -2354,6 +2368,7 @@ fun CanvasScreen(
         InkLayer(displaySnapshot.ink.filter { displayProjection.visible(it.id) }, InkKind.PEN,
             viewport, selectedIds, movingIds, inkPreview, dimmed = searchOpen && searchQuery.isNotBlank(),
             onSelect = { id -> activateNonText(id) },
+            onSplit = if (selectedIds.size <= 1) ::splitInkGroup else null,
             onMove = { id, dx, dy ->
                 if (saveBlocked()) false else board.moveSelection(
                     if (id in selectedIds) selectedIds else setOf(id), dx, dy,
@@ -2676,6 +2691,10 @@ fun CanvasScreen(
                                 openRegionName(id, board.shapes.first { it.id == id }.name)
                                 menuTarget = null
                             }
+                        }
+                    } else if (selectedIds.size <= 1 && board.ink.any { it.id == id && it.strokes.size > 1 }) {
+                        TextButton(enabled = !saveBlocked(), onClick = { splitInkGroup(id) }) {
+                            Text(stringResource(R.string.menu_split_ink))
                         }
                     } else if (board.images.any { it.id == id }) {
                         TextButton(enabled = !saveBlocked(), onClick = { openImageDescription(id) }) {

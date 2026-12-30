@@ -55,6 +55,53 @@ class InkElementTest {
     }
 
     @Test
+    fun splitPreservesEveryStrokeAndOrderAndIsOneUndo() {
+        val text = TextElement(id = "text", text = "固定", x = 30f, y = 40f)
+        val before = InkElement("before", InkKind.MARKER, listOf(stroke("before", 0, 10, 0f)))
+        val group = InkElement("group", InkKind.PEN, listOf(
+            stroke("one", 1_000, 1_100, 20f), stroke("two", 1_200, 1_300, 50f)))
+        val after = InkElement("after", InkKind.PEN, listOf(stroke("after", 2_000, 2_100, 80f)))
+        val board = BoardState(initial = listOf(text), initialInk = listOf(before, group, after))
+        val original = board.snapshot()
+        assertFalse(board.splitInk("missing"))
+        assertFalse(board.splitInk("before"))
+        assertFalse(board.canUndo)
+        assertTrue(board.splitInk("group"))
+        val split = board.snapshot()
+        assertEquals(before, split.ink.first())
+        assertEquals(after, split.ink.last())
+        val children = split.ink.subList(1, 3)
+        assertEquals(group.strokes, children.map { it.strokes.single() })
+        assertTrue(children.all { it.kind == group.kind })
+        assertEquals(4, split.ink.map { it.id }.toSet().size)
+        assertTrue(children.none { it.id == group.id })
+        assertEquals(listOf(text), split.texts)
+        assertTrue(board.undo())
+        assertEquals(original, board.snapshot())
+        assertFalse(board.canUndo)
+        assertTrue(board.redo())
+        assertEquals(split, board.snapshot())
+        assertTrue(board.delete(setOf(children.first().id)))
+        assertEquals(listOf(before, children.last(), after), board.ink)
+    }
+
+    @Test
+    fun splitClosesOldGroupingWindowAndNextStrokesCanGroupNormally() {
+        val board = BoardState()
+        board.addInkStroke(InkKind.PEN, stroke("one", 1_000, 1_100, 0f))
+        assertTrue(board.addInkStroke(InkKind.PEN, stroke("two", 1_200, 1_300, 20f)))
+        assertTrue(board.splitInk(board.ink.single().id))
+        val children = board.ink
+        assertFalse(board.addInkStroke(InkKind.PEN, stroke("three", 1_400, 1_500, 40f)))
+        assertTrue(board.addInkStroke(InkKind.PEN, stroke("four", 1_600, 1_700, 60f)))
+        assertEquals(children, board.ink.take(2))
+        assertEquals(listOf("three", "four"), board.ink.last().strokes.map { it.id })
+        val reopened = BoardState(initialInk = children)
+        assertFalse(reopened.addInkStroke(InkKind.PEN, stroke("five", 1_400, 1_500, 90f)))
+        assertEquals(children, reopened.ink.take(2))
+    }
+
+    @Test
     fun markerVisibleEdgeRemainsSelectableAtMaximumZoom() {
         val element = InkElement(kind = InkKind.MARKER, strokes = listOf(InkStroke(
             startedAt = 1_000, endedAt = 1_100, inputType = InkInputType.TOUCH,
