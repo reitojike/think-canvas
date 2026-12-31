@@ -36,6 +36,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SemanticNavigationTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
     @Test fun openingFitKeepsFarBodyOnlyExtentAfterBodyBecomesHidden() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

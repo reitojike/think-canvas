@@ -49,6 +49,9 @@ import org.junit.runner.RunWith
 /** MainActivity receives a synthetic FileProvider URI; no personal image or actual share sheet is needed. */
 @RunWith(AndroidJUnit4::class)
 class ShareImageImportInteractionTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val note = TextElement(id = "share-image-baseline", text = "保存済みの考え", x = 140f, y = 210f)

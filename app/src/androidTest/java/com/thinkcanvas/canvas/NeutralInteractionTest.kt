@@ -57,6 +57,9 @@ import org.junit.runner.RunWith
 /** Spec 007 のBack終了・通常状態への復帰をUI、BoardState、Roomで確認する。 */
 @RunWith(AndroidJUnit4::class)
 class NeutralInteractionTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
 
     private val note = TextElement(id = "neutral-note", text = "Original note", x = 500f, y = 1200f)
@@ -68,7 +71,7 @@ class NeutralInteractionTest {
         val database: CanvasDatabase,
         val sessions: BoardSessionViewModel,
     ) {
-        val ime = ImeTestReadiness(scenario) { timeout, condition ->
+        val ime = ImeTestReadiness(scenario, failureWatcher) { timeout, condition ->
             composeRule.waitUntil(timeout, condition)
         }
         val board get() = sessions.stateFor(1L, BoardSnapshot())

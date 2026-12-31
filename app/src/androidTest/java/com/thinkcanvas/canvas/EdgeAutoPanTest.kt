@@ -50,6 +50,9 @@ import org.json.JSONObject
 /** 固定した指・別要素・内容・Roomを独立に観測するSpec008の操作回帰。 */
 @RunWith(AndroidJUnit4::class)
 class EdgeAutoPanTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
     private val moving = TextElement(id = "edge-moving", text = "Carry this", x = 500f, y = 1200f)
     private val fixed = TextElement(id = "edge-fixed", kind = TextKind.TITLE,

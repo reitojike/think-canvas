@@ -58,6 +58,9 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Spec 002 の long-press release / long-press drag の判定を、実 pointer 入力で確認する。 */
 @RunWith(AndroidJUnit4::class)
 class LongPressGestureTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
 
     private val leftText = "Left note"

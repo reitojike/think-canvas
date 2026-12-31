@@ -38,6 +38,9 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Spec015: native速度、release後のcamera、表示履歴、durable contentを独立して観測する。 */
 @RunWith(AndroidJUnit4::class)
 class FlingGestureTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     private val testDurationScale = object : MotionDurationScale {
         override var scaleFactor = 1f
     }

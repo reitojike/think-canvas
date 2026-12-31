@@ -39,6 +39,9 @@ import java.io.File
  * This deterministic surrogate is distinct from the external adb am kill acceptance check. */
 @RunWith(AndroidJUnit4::class)
 class DraftRecoveryActivityTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val original = TextElement(text = "元の書きかけ検証対象", kind = TextKind.TITLE,

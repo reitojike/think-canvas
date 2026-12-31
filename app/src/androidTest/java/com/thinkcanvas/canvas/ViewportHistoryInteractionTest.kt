@@ -50,6 +50,9 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Spec009: actual target ownership, native viewport gestures and durable content are independent observations. */
 @RunWith(AndroidJUnit4::class)
 class ViewportHistoryInteractionTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
     private val note = TextElement(id = "indicator-note", text = "Find alpha", x = 500f, y = 1200f)
     private val reference = TextElement(id = "indicator-reference", text = "Reference", kind = TextKind.TITLE,
@@ -75,7 +78,7 @@ class ViewportHistoryInteractionTest {
 
     private inner class Harness(val scenario: ActivityScenario<MainActivity>,
                                 val sessions: BoardSessionViewModel, val initial: BoardSnapshot) {
-        val ime = ImeTestReadiness(scenario) { timeout, condition ->
+        val ime = ImeTestReadiness(scenario, failureWatcher) { timeout, condition ->
             composeRule.waitUntil(timeout, condition)
         }
         val board get() = sessions.stateFor(1L, initial)

@@ -21,6 +21,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ImageResourcesTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @PrSmoke
     @Test fun duplicateSharesImmutableAssetAndDeletingOneBoardKeepsTheOtherReadable() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -27,6 +27,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ImageRenderingTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     private fun <T> withStore(block: (Context, ImageAssetStore, File) -> T): T {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(context.cacheDir, "render-${UUID.randomUUID()}")

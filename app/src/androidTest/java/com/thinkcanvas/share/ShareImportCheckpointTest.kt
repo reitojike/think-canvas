@@ -28,6 +28,9 @@ import java.util.concurrent.TimeoutException
 
 @RunWith(AndroidJUnit4::class)
 class ShareImportCheckpointTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @PrSmoke
     @Test
     fun tokenOnlyBundleFindsLatestAcceptedPatchAtStablePosition() = withTestDirectory { directory, tokens ->

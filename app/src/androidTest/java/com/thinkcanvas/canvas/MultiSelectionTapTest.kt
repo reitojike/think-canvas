@@ -26,6 +26,9 @@ import org.junit.runner.RunWith
 /** 種類が混在した選択集合を、pointerとsemanticsの双方から観測する。 */
 @RunWith(AndroidJUnit4::class)
 class MultiSelectionTapTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val rule = createEmptyComposeRule()
     private val imageId = "00000000-0000-0000-0000-000000000185"
     private val labels = listOf("Extra", "四角", "丸", "囲み: Group", "矢印", "ペンの線", "マーカーの線", "Picture")

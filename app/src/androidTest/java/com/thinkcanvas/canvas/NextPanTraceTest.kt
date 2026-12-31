@@ -9,6 +9,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** #165 の診断 plumbing だけを検証する。Activity、注入、camera は扱わない。 */
 class NextPanTraceTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     private fun callback(dispatches: AtomicInteger, thrown: RuntimeException? = null, consumed: Boolean = true) =
         Proxy.newProxyInstance(Window.Callback::class.java.classLoader,
             arrayOf(Window.Callback::class.java)) { _, method, _ ->

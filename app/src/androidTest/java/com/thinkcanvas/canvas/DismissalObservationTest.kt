@@ -6,6 +6,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DismissalObservationTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @PrSmoke
     @Test fun simulatedFailureVerifiesDiagnosticPlumbingOnly() {
         // #141 の再現ではなく、出力と例外保持だけを検証する。Activity / editor は生成しない。

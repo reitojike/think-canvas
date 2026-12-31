@@ -26,6 +26,9 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ShareImageCheckpointStoreTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @Test fun startupRetainsCommittedImageUntilTaskCleared() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "share-image-roots-test-${UUID.randomUUID()}"

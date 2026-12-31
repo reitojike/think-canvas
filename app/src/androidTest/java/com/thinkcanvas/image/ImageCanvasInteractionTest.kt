@@ -40,6 +40,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ImageCanvasInteractionTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val compose = createEmptyComposeRule()
 
     private inner class Harness(val scenario: ActivityScenario<MainActivity>, val database: CanvasDatabase,

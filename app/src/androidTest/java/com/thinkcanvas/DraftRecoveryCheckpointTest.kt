@@ -18,6 +18,9 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class DraftRecoveryCheckpointTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @Test
     fun taskReferencesStaySmallWhileDraftAndOriginalRoundTrip() = withDirectory { directory ->
         val token = UUID.randomUUID().toString()

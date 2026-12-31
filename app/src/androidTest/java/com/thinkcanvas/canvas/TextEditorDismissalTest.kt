@@ -57,6 +57,9 @@ import org.junit.runner.RunWith
 /** #71: user-initiated outside tap, transient focus and save continuation. */
 @RunWith(AndroidJUnit4::class)
 class TextEditorDismissalTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val composeRule = createEmptyComposeRule()
     private val original = TextElement(id = "outside-original", text = "Original note",
         x = 200f, y = 300f)
@@ -202,7 +205,7 @@ class TextEditorDismissalTest {
             assertEquals(TextKind.TITLE, prepared.kind)
             assertEquals(TextColor.VERMILION, prepared.color)
         }
-        private val ime = ImeTestReadiness(scenario) { timeout, condition ->
+        private val ime = ImeTestReadiness(scenario, failureWatcher) { timeout, condition ->
             composeRule.waitUntil(timeout, condition)
         }
 

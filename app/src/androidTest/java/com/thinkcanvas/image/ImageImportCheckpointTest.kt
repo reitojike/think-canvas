@@ -13,6 +13,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ImageImportCheckpointTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     private fun request() = ImageImportRequest(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
         UUID.randomUUID().toString(), 1, WorldPoint(100f, -80f), 400f, 600f, ImagePickerSource.PHOTO)
 

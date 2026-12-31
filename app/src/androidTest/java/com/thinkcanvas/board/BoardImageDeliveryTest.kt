@@ -28,6 +28,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BoardImageDeliveryTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @Test fun attachedAndFreeArrowEndpointsArePresentInRenderedBitmap() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val typography = ExportTypography.from(context.resources)

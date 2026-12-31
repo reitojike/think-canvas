@@ -26,6 +26,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BoardThumbnailTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     private fun labelPaint(pixelsPerDp: Float = 1f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 11f * pixelsPerDp
         typeface = Typeface.DEFAULT_BOLD

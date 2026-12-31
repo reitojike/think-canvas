@@ -33,6 +33,9 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class BoardBackupCodecTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     private val assetId = UUID.randomUUID().toString()
     private val imageId = UUID.randomUUID().toString()
     private val assetPath = "assets/$assetId.img"

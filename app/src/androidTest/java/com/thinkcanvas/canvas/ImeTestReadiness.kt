@@ -20,6 +20,7 @@ internal data class ImeTestObservation(
 /** matcher、診断、waitForIdle、caller assertionとsettlementはcallerに残す。show/hideを要求しない。 */
 internal class ImeTestReadiness(
     private val scenario: ActivityScenario<MainActivity>,
+    private val failureWatcher: com.thinkcanvas.FailureWatcher,
     private val waitUntil: (Long, () -> Boolean) -> Unit,
 ) {
     fun observe(): ImeTestObservation {
@@ -33,7 +34,7 @@ internal class ImeTestReadiness(
                 view?.let { input.isActive(it) }, input.isAcceptingText,
                 insets?.isVisible(WindowInsets.Type.ime()), insets?.getInsets(WindowInsets.Type.ime())?.bottom)
         }
-        return snapshot
+        return snapshot.also(failureWatcher::record)
     }
 
     fun awaitActualVisible(focused: () -> Boolean) {

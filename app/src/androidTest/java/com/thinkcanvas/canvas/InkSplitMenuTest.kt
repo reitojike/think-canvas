@@ -34,6 +34,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class InkSplitMenuTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @get:Rule val rule = createEmptyComposeRule()
 
     @Test

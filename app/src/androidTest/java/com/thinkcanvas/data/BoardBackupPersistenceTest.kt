@@ -36,6 +36,9 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class BoardBackupPersistenceTest {
+    @get:org.junit.Rule(order = Int.MIN_VALUE)
+    val failureWatcher = com.thinkcanvas.FailureWatcher()
+
     @Test fun exportsSelectedOrAllAndRestoresContentWithNewIds() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "backup-test-${UUID.randomUUID()}"
