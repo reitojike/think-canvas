@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ThinkCanvas"
 include(":app")
+include(":macrobenchmark")

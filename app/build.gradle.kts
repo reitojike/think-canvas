@@ -147,3 +147,28 @@ dependencies {
     androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
 }
+
+// 通常の androidTest と分離し、専用 APK にだけ準備用テストを接続する。
+if (providers.gradleProperty("macrobenchmark").isPresent) {
+    val generators = tasks.register<Sync>("copyBenchmarkGenerators") {
+        from("src/test/java") {
+            include("**/LargeBoardGenerator.kt", "**/BenchmarkBoardGenerator.kt")
+        }
+    }
+    android {
+        buildTypes.create("benchmark") {
+            initWith(buildTypes.getByName("release"))
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            isProfileable = true
+            // 準備用 instrumentation から DAO とモデルを直接参照する。
+            isMinifyEnabled = false
+            isShrinkResources = false
+            matchingFallbacks += "release"
+        }
+        testBuildType = "benchmark"
+    }
+    androidComponents.onVariants(androidComponents.selector().withBuildType("benchmark")) { variant ->
+        variant.androidTest?.sources?.kotlin?.addGeneratedSourceDirectory(generators) { it.destinationDirectory }
+    }
+}
