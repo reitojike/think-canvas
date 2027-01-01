@@ -132,6 +132,7 @@
     <string name="canvas_search_previous">前の検索結果</string>
     <string name="canvas_search_next">次の検索結果</string>
     <string name="canvas_search_close">検索を閉じる</string>
+    <string name="canvas_board_actions">ボードの操作</string>
     <string name="canvas_open_board_list">ボード一覧を開く</string>
     <string name="canvas_search_open">ボード内を検索</string>
     <string name="canvas_tier_near">近</string>

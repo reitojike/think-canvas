@@ -175,6 +175,7 @@ fun CanvasScreen(
     imageResources: com.thinkcanvas.image.ImageResources? = null,
     initialViewport: ViewportFocus? = null,
     onSaveViewport: ((ViewportFocus) -> Unit)? = null,
+    onBoardActions: (() -> Unit)? = null,
 ) {
     val navigation = viewportHistory ?: remember(board) { ViewportHistory() }
     var viewport by navigation.viewportState
@@ -2446,18 +2447,29 @@ fun CanvasScreen(
                     }
                 }
             } else {
-            Box(
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 8.dp)
-                    .height(44.dp).background(Color.White, RoundedCornerShape(24.dp))
-                    .pillBorder(24f).padding(horizontal = 14.dp)
-                    .clickable(enabled = !saveBlocked() && draft == null && regionNameId == null) {
-                        cancelBlankTap()
-                        onOpenList()
-                    }
-                    .semantics { contentDescription = resources.getString(R.string.canvas_open_board_list) }
+            val actionsVisible = onBoardActions != null && inkTool == null
+            CanvasBoardHeader(
+                modifier = Modifier.align(Alignment.TopStart)
+                    .padding(start = 14.dp, end = if (inkTool == null) 70.dp else 180.dp, top = 8.dp)
                     .onGloballyPositioned { chromeBounds["board"] = it.boundsInParent() },
-                contentAlignment = Alignment.Center,
-            ) { Text("‹ $boardName", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                boardName = boardName,
+                enabled = CanvasBoardHeaderEnabled(
+                    list = !saveBlocked() && draft == null && regionNameId == null,
+                    actions = actionsVisible && !saveBlocked() && animationBoundary.active && importReady(),
+                ),
+                onOpenList = {
+                    cancelBlankTap()
+                    onOpenList()
+                },
+                onBoardActions = if (onBoardActions != null && inkTool == null) {
+                    {
+                        if (!saveBlocked() && animationBoundary.active && importReady()) {
+                            cancelBlankTap()
+                            onBoardActions()
+                        }
+                    }
+                } else null,
+            )
 
             if (inkTool == null) IconButton(onClick = { openSearch() },
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 8.dp)
@@ -2874,6 +2886,41 @@ fun CanvasScreen(
                     fontSize = 12.sp,
                 )
             }
+        }
+    }
+}
+
+private data class CanvasBoardHeaderEnabled(val list: Boolean, val actions: Boolean)
+
+@Composable
+private fun CanvasBoardHeader(
+    modifier: Modifier,
+    boardName: String,
+    enabled: CanvasBoardHeaderEnabled,
+    onOpenList: () -> Unit,
+    onBoardActions: (() -> Unit)?,
+) {
+    val resources = LocalResources.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.weight(1f, fill = false).height(44.dp)
+                .background(Color.White, RoundedCornerShape(24.dp))
+                .pillBorder(24f).padding(horizontal = 14.dp)
+                .clickable(enabled = enabled.list, onClick = onOpenList)
+                .semantics { contentDescription = resources.getString(R.string.canvas_open_board_list) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("‹ $boardName", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (onBoardActions != null) IconButton(
+            enabled = enabled.actions,
+            onClick = onBoardActions,
+            modifier = Modifier.padding(start = 4.dp).size(44.dp)
+                .background(Color.White, CircleShape).pillBorder(22f)
+                .semantics { contentDescription = resources.getString(R.string.canvas_board_actions) },
+        ) {
+            Text("⋯", color = ink, fontSize = 24.sp)
         }
     }
 }
