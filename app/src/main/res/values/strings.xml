@@ -106,9 +106,9 @@
     <string name="canvas_target_ink">描画</string>
     <string name="canvas_target_arrow">矢印</string>
     <string name="canvas_target_image">画像</string>
-    <string name="canvas_indicator_search">現在の検索結果、%1$s件目、%2$sへ移動</string>
-    <string name="canvas_indicator_selection_single">選択対象、%1$sへ移動</string>
-    <string name="canvas_indicator_selection_group">選択対象、%1$s個のまとまりへ移動</string>
+    <string name="canvas_indicator_search">検索%1$s件目、%2$sへ移動</string>
+    <string name="canvas_indicator_selection_single">選択、%1$sへ移動</string>
+    <string name="canvas_indicator_selection_group">選択、%1$s個へ移動</string>
     <string name="canvas_selected_count">%1$s個を選択</string>
     <string name="canvas_action_gap_right">中央から右に余白を作る</string>
     <string name="canvas_action_gap_down">中央から下に余白を作る</string>

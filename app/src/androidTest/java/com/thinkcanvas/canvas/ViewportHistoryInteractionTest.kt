@@ -67,6 +67,7 @@ class ViewportHistoryInteractionTest {
         to = ArrowEnd.Free(1000f, 1550f))
     private val defaults get() = BoardSnapshot(texts = listOf(note, other, reference),
         shapes = listOf(rectangle), arrows = listOf(arrow), ink = listOf(stroke))
+    private val searchIndicatorPattern = Regex("^検索\\d+件目、.*へ移動$")
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     private data class CameraObservation(val canvas: Rect, val focus: ViewportFocus,
@@ -91,7 +92,7 @@ class ViewportHistoryInteractionTest {
             .fetchSemanticsNodes()
         fun indicators() = nodes("へ移動").filter {
             it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { value ->
-                value.startsWith("現在の検索結果、") || value.startsWith("選択対象、") } == true }
+                searchIndicatorPattern.matches(value) || value.startsWith("選択、") } == true }
         fun marker(prefix: String) = nodes(prefix).single()
         fun click(label: String) {
             val historyAction = label == "戻す" || label == "進む"
@@ -519,7 +520,7 @@ class ViewportHistoryInteractionTest {
         sameFocus(panned, navigation.focus())
         outsideToLeft()
         val beforeIndicator = navigation.focus()
-        click("現在の検索結果、")
+        click("検索1件目、")
         click("前の視点へ戻る")
         sameFocus(beforeIndicator, navigation.focus())
         assertTrue(nodes("1件目、全2件").isNotEmpty())
@@ -805,7 +806,7 @@ class ViewportHistoryInteractionTest {
             assertEquals(1, saves.get())
             assertTrue(nodes("1件目、全1件").isNotEmpty())
             assertTrue(indicators().any { node -> node.config[SemanticsProperties.ContentDescription]
-                .any { it.startsWith("現在の検索結果、1件目、") } })
+                .any { it.startsWith("検索1件目、") } })
 
             click("戻す")
             assertEquals(initial, board.snapshot())
@@ -829,7 +830,7 @@ class ViewportHistoryInteractionTest {
             assertEquals(4, saves.get())
             assertTrue(nodes("1件目、全2件").isNotEmpty())
             assertTrue(indicators().any { node -> node.config[SemanticsProperties.ContentDescription]
-                .any { it.startsWith("現在の検索結果、1件目、") } })
+                .any { it.startsWith("検索1件目、") } })
             assertFalse(board.canRedo)
         }
     }

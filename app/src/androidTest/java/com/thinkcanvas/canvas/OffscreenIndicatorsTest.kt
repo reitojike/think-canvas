@@ -62,6 +62,7 @@ class OffscreenIndicatorsTest {
         to = ArrowEnd.Free(1000f, 1550f))
     private val defaults get() = BoardSnapshot(texts = listOf(note, other, reference),
         shapes = listOf(rectangle), arrows = listOf(arrow), ink = listOf(stroke))
+    private val searchIndicatorPattern = Regex("^検索\\d+件目、.*へ移動$")
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     private inner class Harness(val scenario: ActivityScenario<MainActivity>,
@@ -87,7 +88,7 @@ class OffscreenIndicatorsTest {
             .fetchSemanticsNodes()
         fun indicators() = nodes("へ移動").filter {
             it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { value ->
-                value.startsWith("現在の検索結果、") || value.startsWith("選択対象、") } == true }
+                searchIndicatorPattern.matches(value) || value.startsWith("選択、") } == true }
         fun marker(prefix: String) = nodes(prefix).single()
         fun click(label: String) {
             val node = nodes(label).first { it.config.contains(SemanticsActions.OnClick) }
@@ -287,8 +288,8 @@ class OffscreenIndicatorsTest {
         search()
         assertEquals(0, indicators().size)
         outsideToLeft()
-        val marker = marker("現在の検索結果、")
-        assertTrue(marker.config[SemanticsProperties.ContentDescription].single().contains(note.text))
+        val marker = marker("検索1件目、")
+        assertEquals("検索1件目、${note.text}へ移動", marker.config[SemanticsProperties.ContentDescription].single())
         assertEquals(1, indicators().size)
         assertTrue(marker.boundsInWindow.center.x < canvas.center.x)
         val density = instrumentation.targetContext.resources.displayMetrics.density
@@ -311,13 +312,14 @@ class OffscreenIndicatorsTest {
         click("次の検索結果")
         assertEquals(0, indicators().size)
         outsideToLeft()
-        assertTrue(marker("現在の検索結果、").config[SemanticsProperties.ContentDescription].single().contains(other.text))
+        assertEquals("検索2件目、${other.text}へ移動",
+            marker("検索2件目、").config[SemanticsProperties.ContentDescription].single())
         composeRule.onNodeWithContentDescription("ボード内を探す").performTextReplacement("Reference")
         closeSoftKeyboard()
         composeRule.waitForIdle()
         assertEquals(0, indicators().size)
         outsideToLeft()
-        val old = marker("現在の検索結果、").boundsInWindow.center
+        val old = marker("検索1件目、").boundsInWindow.center
         click("検索を閉じる")
         assertEquals(0, indicators().size)
         nextPanAt(old, NextPanTrace(emit = { android.util.Log.i("NextPan165", it) }))
@@ -330,7 +332,10 @@ class OffscreenIndicatorsTest {
             if (label == note.text) action(label, "選択に追加") else click(label)
             outsideToLeft()
             assertEquals(1, indicators().size)
-            click("選択対象、")
+            val expectedName = if (label == note.text) note.text else region.name
+            assertEquals("選択、${expectedName}へ移動",
+                marker("選択、").config[SemanticsProperties.ContentDescription].single())
+            click("選択、")
             assertEquals(0, indicators().size)
             val selected = nodes(label).any { it.config.getOrNull(SemanticsProperties.StateDescription) == "選択中" }
             assertTrue("selection survives $label", selected)
@@ -344,8 +349,8 @@ class OffscreenIndicatorsTest {
         action("矢印", "選択に追加")
         outsideToLeft()
         assertEquals(1, indicators().size)
-        assertTrue(marker("選択対象、").config[SemanticsProperties.ContentDescription].single().contains("3個"))
-        click("選択対象、")
+        assertEquals("選択、3個へ移動", marker("選択、").config[SemanticsProperties.ContentDescription].single())
+        click("選択、")
         assertEquals(0, indicators().size)
         for (label in listOf(note.text, "四角: Selection shape", "矢印")) {
             assertTrue(nodes(label).any { it.config.getOrNull(SemanticsProperties.StateDescription) == "選択中" })
@@ -359,20 +364,20 @@ class OffscreenIndicatorsTest {
         action(note.text, "選択に追加")
         outsideToLeft()
         assertEquals(1, indicators().size)
-        assertTrue(indicators().single().config[SemanticsProperties.ContentDescription].single().startsWith("現在の検索結果、"))
-        click("現在の検索結果、")
+        assertTrue(indicators().single().config[SemanticsProperties.ContentDescription].single().startsWith("検索1件目、"))
+        click("検索1件目、")
         action(note.text, "選択から外す")
         action(other.text, "選択に追加")
         outsideToLeft()
         assertEquals(2, indicators().size)
-        val search = marker("現在の検索結果、")
-        val selection = marker("選択対象、")
+        val search = marker("検索1件目、")
+        val selection = marker("選択、")
         assertEquals(0f, search.config[SemanticsProperties.TraversalIndex], 0f)
         assertEquals(1f, selection.config[SemanticsProperties.TraversalIndex], 0f)
         assertFalse(search.boundsInWindow.overlaps(selection.boundsInWindow))
         assertNotNull(search.config[SemanticsActions.OnClick].label)
         assertNotNull(selection.config[SemanticsActions.OnClick].label)
-        click("選択対象、")
+        click("選択、")
         assertTrue(nodes(other.text).any { it.config.getOrNull(SemanticsProperties.StateDescription) == "選択中" })
         unchanged()
     }
@@ -383,18 +388,18 @@ class OffscreenIndicatorsTest {
         pinch(.02f)
         assertTrue(nodes("倍率を切り替える、15%").isNotEmpty())
         // Bring the current result back through its accessibility navigation action.
-        if (nodes("現在の検索結果、").isEmpty()) nativeOutsideToLeft()
-        click("現在の検索結果、")
+        if (nodes("検索1件目、").isEmpty()) nativeOutsideToLeft()
+        click("検索1件目、")
         assertEquals(0, indicators().size)
         assertTrue(nodes(note.text).isNotEmpty())
         pinch(40f)
         assertTrue(nodes("倍率を切り替える、300%").isNotEmpty())
         nativeOutsideToLeft()
-        val before = marker("現在の検索結果、").boundsInWindow.center
+        val before = marker("検索1件目、").boundsInWindow.center
         pan(Offset(0f, -canvas.height * .35f), Offset(canvas.center.x, canvas.top + canvas.height * .7f))
-        val after = marker("現在の検索結果、").boundsInWindow.center
+        val after = marker("検索1件目、").boundsInWindow.center
         assertNotEquals(before, after)
-        click("現在の検索結果、")
+        click("検索1件目、")
         assertEquals(0, indicators().size)
         unchanged()
     }
@@ -402,7 +407,7 @@ class OffscreenIndicatorsTest {
     @Test fun backClearsSelectionAndOldHitAllowsNativePan() = withBoard {
         action(note.text, "選択に追加")
         outsideToLeft()
-        val old = marker("選択対象、").boundsInWindow.center
+        val old = marker("選択、").boundsInWindow.center
         back()
         assertEquals(0, indicators().size)
         nextPanAt(old)
@@ -413,7 +418,7 @@ class OffscreenIndicatorsTest {
     @Test fun editorAndCreationToolSuppressIndicatorsAndRestoreOnlyCurrentTargets() = withBoard {
         action(note.text, "選択に追加")
         outsideToLeft()
-        val oldAction = marker("選択対象、").config[SemanticsActions.OnClick].action!!
+        val oldAction = marker("選択、").config[SemanticsActions.OnClick].action!!
         val before = settledCamera(shown = false)
         val selection = composeRule.onNodeWithContentDescription(note.text).fetchSemanticsNode()
             .config.getOrNull(SemanticsProperties.StateDescription)
@@ -455,7 +460,7 @@ class OffscreenIndicatorsTest {
     @Test fun saveBlockRejectsStaleNavigationBeforeRecomposition() = withBoard {
         action(note.text, "選択に追加")
         outsideToLeft()
-        val staleAction = marker("選択対象、").config[SemanticsActions.OnClick].action!!
+        val staleAction = marker("選択、").config[SemanticsActions.OnClick].action!!
         val camera = position(reference.text)
         val completion = CompletableDeferred<Unit>()
         sessions.setSaveOperation { _, _ -> completion }
@@ -476,7 +481,7 @@ class OffscreenIndicatorsTest {
     @Test fun recreationDoesNotRestoreStaleTargetsOrHitRegions() = withBoard {
         search()
         outsideToLeft()
-        val old = marker("現在の検索結果、").boundsInWindow.center
+        val old = marker("検索1件目、").boundsInWindow.center
         scenario.recreate()
         composeRule.waitUntil(10_000) { nodes("ボード内を検索").isNotEmpty() }
         composeRule.waitForIdle()
@@ -508,7 +513,7 @@ class OffscreenIndicatorsTest {
         }
         composeRule.waitForIdle()
         assertEquals(1, indicators().size)
-        click("選択対象、")
+        click("選択、")
         assertEquals(0, indicators().size)
         unchanged()
     }
@@ -517,7 +522,7 @@ class OffscreenIndicatorsTest {
         for (removed in listOf(false, true)) withBoard {
             action(note.text, "選択に追加")
             outsideToLeft()
-            val stale = marker("選択対象、").config[SemanticsActions.OnClick].action!!
+            val stale = marker("選択、").config[SemanticsActions.OnClick].action!!
             val camera = position(reference.text)
             sessions.setSaveOperation { _, _ -> CompletableDeferred(Unit) }
             scenario.onActivity {
@@ -539,7 +544,7 @@ class OffscreenIndicatorsTest {
                 assertEquals(initial, board.snapshot())
             } else {
                 assertNull(editor.pendingDraftAcknowledgement.value)
-                click("選択対象、")
+                click("選択、")
                 assertEquals(0, indicators().size)
                 unchanged()
             }
