@@ -50,7 +50,7 @@ data class ImageElementRow(
 @Entity(tableName = "boards")
 data class BoardRow(
     @PrimaryKey val id: Long = 1,
-    val name: String = "無題のボード",
+    val name: String = BoardNames.DEFAULT_NAME,
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
@@ -258,7 +258,10 @@ interface CanvasDao {
         if (board(boardId) == null) 0 else setName(boardId, name, nextUpdateTime(updatedAt))
 
     @Transaction
-    suspend fun createBoard(name: String = "無題のボード", updatedAt: Long = System.currentTimeMillis()): BoardRow {
+    suspend fun createBoard(
+        name: String = BoardNames.DEFAULT_NAME,
+        updatedAt: Long = System.currentTimeMillis(),
+    ): BoardRow {
         // 最大 ID を再利用すると、削除前の遅延保存が新しいボードへ書き込める。
         var id: Long
         do {

@@ -316,7 +316,7 @@ class CanvasStore internal constructor(
         }
     }.await()
 
-    suspend fun create(name: String = "無題のボード"): StoredBoard = submit {
+    suspend fun create(name: String = BoardNames.DEFAULT_NAME): StoredBoard = submit {
         val board = dao.createBoard(name)
         check(preferences.edit().putLong("lastOpenedBoardId", board.id).commit()) {
             "利用状態を保存できません"
@@ -331,7 +331,7 @@ class CanvasStore internal constructor(
     suspend fun duplicate(boardId: Long): StoredBoard? = submit {
         dao.board(boardId)?.let { source ->
             val snapshot = read(source).snapshot.duplicated()
-            val name = (source.name.ifBlank { "無題のボード" }) + " のコピー"
+            val name = (source.name.ifBlank { BoardNames.DEFAULT_NAME }) + BoardNames.DUPLICATE_SUFFIX
             val result = dao.createBoardWithSnapshot(name, snapshot)
             read(result)
         }
